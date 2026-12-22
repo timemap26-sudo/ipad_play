@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>動動運動會</title>
+<meta name="description" content="用 iPad 前鏡頭玩的體感遊戲：網球、棒球打擊、滑雪、投球九宮格、拳擊、守門員、切水果。">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="動動運動會"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1b86e3">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="assets/icon-180.png"><link rel="icon" href="assets/icon-192.png">
+<link rel="preload" href="assets/chiron-subset.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-screen="landing">
+<video id="video" playsinline muted autoplay></video>
+<canvas id="stage"></canvas>
+
+<div class="screen" data-on="play pause">
+  <div id="score"></div><div id="prog" hidden><i></i></div>
+  <button id="pauseB" aria-label="暫停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg></button>
+  <div id="toast" hidden></div><div id="hint" hidden></div><div id="away" hidden>請站回鏡頭前</div><div id="flash"></div>
+</div>
+<div id="pip"><canvas id="cam" width="240" height="180"></canvas></div>
+<div class="screen" data-on="count" id="count"><b id="num">3</b><p>站在中間，身體站直</p></div>
+
+<main class="screen" data-on="landing" id="landing">
+  <div id="art"></div>
+  <section>
+    <h1>動動運動會</h1>
+    <p>把 iPad 立在桌上，退後兩步。你的身體就是遊戲手把。</p>
+    <div class="row"><button id="start" class="pri">開啟鏡頭，開始玩</button><button id="touch">用手指玩</button></div>
+    <div id="load" hidden><span id="loadT"></span><u><i id="bar"></i></u></div>
+    <div id="err" role="alert" hidden><b id="errT"></b><span id="errD"></span></div>
+    <p class="fine">影像只在這台 iPad 上辨識，不會上傳或錄影。第一次開啟要下載約 20 MB。</p>
+  </section>
+</main>
+
+<main class="screen" data-on="hub" id="hub" hidden>
+  <header><h2>動動運動會</h2><p class="air">舉起一隻手，停在遊戲上就能選</p><button id="mute"></button><button id="toLanding">回首頁</button></header>
+  <div id="wall"></div>
+</main>
+
+<main class="screen" data-on="setup" id="setup" hidden>
+  <div id="slot"><div id="sArt"></div><span id="check"></span></div>
+  <section>
+    <h2 id="sName"></h2><ol id="sHow"></ol>
+    <div class="f"><span>難度</span><div class="seg" id="oLevel"></div></div>
+    <div class="f"><span>慣用手</span><div class="seg" id="oHand"></div></div>
+    <div class="f" id="fSens"><span>靈敏度</span><div class="seg" id="oSens"></div></div>
+    <p id="sHint"></p><div class="armbar"><i></i></div>
+    <div class="row"><button id="go" class="pri" data-dwell>開始</button><button class="home" data-dwell>選別的遊戲</button></div>
+  </section>
+</main>
+
+<div class="screen veil" data-on="pause" hidden><section><h2>暫停</h2><div class="col"><button id="resume" class="pri" data-dwell>繼續</button><button id="restart" data-dwell>重新開始</button><button class="home" data-dwell>選別的遊戲</button></div></section></div>
+
+<div class="screen" data-on="result" id="result" hidden>
+  <section><h2 id="rTitle"></h2><p id="rScore"></p><p id="rBest"></p><dl id="rStats"></dl>
+    <p id="rHint">高舉雙手再玩一次</p><div class="armbar"><i></i></div>
+    <div class="row"><button id="again" class="pri" data-dwell>再玩一次</button><button id="opts" data-dwell>調整設定</button><button class="home" data-dwell>選別的遊戲</button></div></section>
+</div>
+
+<div id="lost" hidden><p>鏡頭中斷了</p><button id="reopen" class="pri">重新開啟鏡頭</button></div>
+<div id="cursor" hidden><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" pathLength="1"/><circle class="p" cx="32" cy="32" r="26" pathLength="1"/></svg></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
