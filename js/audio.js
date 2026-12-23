@@ -40,6 +40,7 @@ export const sfx = {
   panel: () => { tone(700, 520, 0.12, { type: 'square', vol: 0.2 }); noise(0.1, { f: 2200, vol: 0.5 }); tone(1050, 1050, 0.4, { type: 'triangle', vol: 0.25, at: 0.05 }); },
   metal: () => { tone(1900, 1850, 0.5, { type: 'triangle', vol: 0.25 }); tone(2870, 2800, 0.35, { vol: 0.12 }); },
   kick: () => { tone(140, 60, 0.13, { vol: 0.8 }); noise(0.05, { f: 700, vol: 0.4 }); },
+  hoop: (n = 1) => { noise(0.12, { f: 900 + n * 160, f1: 1700 + n * 200, q: 3, vol: 0.13, attack: 0.04 }); tone(300 + n * 70, 340 + n * 70, 0.07, { type: 'triangle', vol: 0.09 }); },
   gate: () => { tone(880, 880, 0.08, { type: 'triangle', vol: 0.25 }); tone(1320, 1320, 0.14, { type: 'triangle', vol: 0.25, at: 0.07 }); },
   bad: () => tone(260, 120, 0.3, { type: 'sawtooth', vol: 0.16 }),
   crash: () => { noise(0.45, { type: 'lowpass', f: 1600, f1: 200, vol: 0.7 }); tone(120, 50, 0.25, { vol: 0.5 }); },

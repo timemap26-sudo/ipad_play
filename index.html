@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>動動運動會</title>
-<meta name="description" content="用 iPad 前鏡頭玩的體感遊戲：網球、棒球打擊、滑雪、投球九宮格、拳擊、守門員、切水果。">
+<meta name="description" content="用 iPad 前鏡頭玩的體感遊戲：網球、棒球打擊、滑雪、投球九宮格、拳擊、守門員、切水果、雙人呼拉圈。">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="動動運動會"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -22,7 +22,7 @@
   <div id="toast" hidden></div><div id="hint" hidden></div><div id="away" hidden>請站回鏡頭前</div><div id="flash"></div>
 </div>
 <div id="pip"><canvas id="cam" width="240" height="180"></canvas></div>
-<div class="screen" data-on="count" id="count"><b id="num">3</b><p>站在中間，身體站直</p></div>
+<div class="screen" data-on="count" id="count"><b id="num">3</b><p id="countT">站在中間，身體站直</p></div>
 
 <main class="screen" data-on="landing" id="landing">
   <div id="art"></div>
@@ -46,7 +46,8 @@
   <section>
     <h2 id="sName"></h2><ol id="sHow"></ol>
     <div class="f"><span>難度</span><div class="seg" id="oLevel"></div></div>
-    <div class="f"><span>慣用手</span><div class="seg" id="oHand"></div></div>
+    <div class="f" id="fPlayers"><span>人數</span><div class="seg" id="oPlayers"></div></div>
+    <div class="f" id="fHand"><span>慣用手</span><div class="seg" id="oHand"></div></div>
     <div class="f" id="fSens"><span>靈敏度</span><div class="seg" id="oSens"></div></div>
     <p id="sHint"></p><div class="armbar"><i></i></div>
     <div class="row"><button id="go" class="pri" data-dwell>開始</button><button class="home" data-dwell>選別的遊戲</button></div>

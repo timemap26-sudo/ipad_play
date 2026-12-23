@@ -7,18 +7,19 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 
 const GAMES = [
-  { id: 'tennis', name: '網球', tag: '先拿兩局', big: 1, how: ['拿好想像中的球拍，角色會自己跑位', '黃圈縮到白圈時揮拍', '揮早打向一側，揮晚打向另一側'], touch: '黃圈縮到白圈時，在畫面上快速滑動揮拍' },
-  { id: 'baseball', name: '棒球打擊', tag: '十球全壘打賽', big: 1, how: ['雙手握棒，放在慣用手那側肩膀旁', '球飛到白圈時全力揮棒', '時機越準、揮得越快，飛得越遠'], touch: '黃圈縮到白圈時，在畫面上快速滑動揮棒' },
-  { id: 'ski', name: '滑雪', tag: '障礙滑降', big: 1, how: ['身體往左右傾斜來轉彎', '蹲低衝更快', '飛起來時高舉雙手做特技'], touch: '手指左右移動轉彎，移到畫面下方加速，騰空時移到上方做特技' },
+  { id: 'tennis', name: '網球', tag: '先拿兩局', how: ['拿好想像中的球拍，角色會自己跑位', '黃圈縮到白圈時揮拍', '揮早打向一側，揮晚打向另一側'], touch: '黃圈縮到白圈時，在畫面上快速滑動揮拍' },
+  { id: 'baseball', name: '棒球打擊', tag: '十球全壘打賽', how: ['雙手握棒，放在慣用手那側肩膀旁', '球飛到白圈時全力揮棒', '時機越準、揮得越快，飛得越遠'], touch: '黃圈縮到白圈時，在畫面上快速滑動揮棒' },
+  { id: 'ski', name: '滑雪', tag: '障礙滑降', how: ['身體往左右傾斜來轉彎', '蹲低衝更快', '飛起來時高舉雙手做特技'], touch: '手指左右移動轉彎，移到畫面下方加速，騰空時移到上方做特技' },
   { id: 'pitching', name: '投球九宮格', tag: '擊落九片', how: ['手套手伸向目標，紅圈會跟著動', '投球手先舉過肩膀，再用力往前甩', '連成一線有加分，壓線可以一球兩片'], touch: '手指慢慢移動瞄準，再快速一滑投出去' },
   { id: 'boxing', name: '拳擊', tag: '九十秒對決', how: ['綠圈出現時朝鏡頭出拳', '紅拳從哪邊來，就往另一邊側身', '來不及閃就雙手護臉'], touch: '點左半邊出左拳、右半邊出右拳，手指滑到另一側閃避' },
   { id: 'keeper', name: '守門員', tag: '十二球撲救', how: ['看黃圈在哪，雙手就擋到哪', '左右跨步可以移動', '手往外伸長會飛撲出去'], touch: '手指移到球的落點擋下來' },
   { id: 'fruit', name: '切水果', tag: '六十秒快刀', how: ['你會出現在畫面裡，兩隻手都是刀', '快速揮過水果切開', '一次切三顆以上有加分，別碰炸彈'], touch: '按住畫面快速滑過水果' },
+  { id: 'hula', name: '呼拉圈', tag: '一到兩人一起搖', duo: 1, how: ['退後到看得見腰，雙手張開別擋住', '腰左右連續搖，搖越快圈越穩', '撐越久圈越多，兩人搖同拍有默契加分'], touch: '手指在畫面上左右來回滑，兩個人就各滑一邊' },
 ];
 const LEVELS = ['輕鬆', '普通', '高手'];
 
 const video = $('#video'), motion = new Motion(video), stage = new Stage($('#stage')), cam = $('#cam'), cx = cam.getContext('2d');
-const app = { screen: 'landing', game: null, def: null, level: store.get('level', 0), t: 0 };
+const app = { screen: 'landing', game: null, def: null, level: store.get('level', 0), players: store.get('players', 1), t: 0 };
 motion.hand = store.get('hand', 'R'); motion.sensitivity = store.get('sens', 1);
 motion.bindTouch($('#stage'));
 
@@ -31,10 +32,10 @@ function show(s) {
 }
 
 // ---------- 主選單 ----------
-$('#wall').innerHTML = GAMES.map(g => `<button class="tile${g.big ? ' big' : ''}" id="g-${g.id}" data-dwell>${posters[g.id]}<span class="cap"><b>${g.name}</b><i>${g.tag}</i></span><span class="rec"></span></button>`).join('');
+$('#wall').innerHTML = GAMES.map(g => `<button class="tile" id="g-${g.id}" data-dwell>${posters[g.id]}<span class="cap"><b>${g.name}</b><i>${g.tag}</i></span><span class="rec"></span></button>`).join('');
 for (const g of GAMES) $(`#g-${g.id}`).onclick = () => { sfx.select(); openSetup(g); };
 $('#art').innerHTML = posters.ski + posters.tennis + posters.boxing;
-function records() { const r = store.get('best', {}); for (const g of GAMES) { const b = Math.max(0, ...LEVELS.map((_, i) => r[`${g.id}.${i}`] || 0)); $(`#g-${g.id} .rec`).textContent = b ? `最高 ${b}` : ''; } }
+function records() { const r = store.get('best', {}); for (const g of GAMES) { const b = Math.max(0, ...Object.keys(r).filter(k => k.startsWith(`${g.id}.`)).map(k => r[k])); $(`#g-${g.id} .rec`).textContent = b ? `最高 ${b}` : ''; } }
 
 // ---------- 開啟鏡頭 ----------
 const ERR = {
@@ -60,7 +61,7 @@ $('#start').onclick = startCamera;
 $('#touch').onclick = () => { unlock(); motion.mode = 'touch'; document.body.classList.remove('camera'); enterHub(); };
 $('#reopen').onclick = async () => { $('#lost').hidden = true; try { motion.stream?.getTracks().forEach(t => t.stop()); await motion.openCamera(); } catch { show('landing'); } };
 $('#toLanding').onclick = () => show('landing');
-function enterHub() { endGame(); records(); show('hub'); }
+function enterHub() { endGame(); motion.setPlayers(0); records(); show('hub'); }
 
 // ---------- 準備畫面 ----------
 function seg(id, items, val, fn) { const el = $(id); el.innerHTML = items.map(([v, t]) => `<button data-dwell data-v="${v}" aria-pressed="${v === val}">${t}</button>`).join(''); el.querySelectorAll('button').forEach((b, i) => { b.onclick = () => { sfx.tick(); el.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); fn(items[i][0]); }; }); }
@@ -69,6 +70,8 @@ function openSetup(g) {
   $('#sName').textContent = g.name; $('#sHow').innerHTML = (touch ? [g.touch] : g.how).map(h => `<li>${h}</li>`).join(''); $('#sArt').innerHTML = touch ? posters[g.id] : '';
   $('#sHint').textContent = touch ? '準備好就按開始' : '高舉雙手，或按開始';
   seg('#oLevel', LEVELS.map((t, i) => [i, t]), app.level, v => { app.level = v; store.set('level', v); });
+  const players = n => { app.players = n; motion.setPlayers(g.duo ? n : 0); $('#countT').textContent = g.duo && n === 2 ? '兩個人左右分開站好' : '站在中間，身體站直'; }; players(app.players);
+  seg('#oPlayers', [[1, '一個人'], [2, '兩個人']], app.players, v => { players(v); store.set('players', v); }); $('#fPlayers').hidden = !g.duo; $('#fHand').hidden = !!g.duo;
   seg('#oHand', [['L', '左手'], ['R', '右手']], motion.hand, v => { motion.hand = v; store.set('hand', v); });
   seg('#oSens', [[0.75, '低'], [1, '中'], [1.35, '高']], motion.sensitivity, v => { motion.sensitivity = v; store.set('sens', v); });
   $('#fSens').hidden = touch; show('setup');
@@ -99,12 +102,12 @@ const hud = {
 function startGame(Game, g) {
   endGame(); hud.hint(''); $('#toast').hidden = true; $('#prog').hidden = true; motion.events.length = 0; stage.reset(); document.body.dataset.game = g.id;
   show('play'); const level = app.level;
-  app.game = new Game({ stage, motion, hud, sfx, level, finish: r => { app.done = r; setTimeout(() => finish(r, g, level), 60); } });
+  app.game = new Game({ stage, motion, hud, sfx, level, players: app.players, finish: r => { app.done = r; setTimeout(() => finish(r, g, level), 60); } });
 }
 function endGame() { if (app.game) { app.game.dispose?.(); app.game = null; stage.reset(); } delete document.body.dataset.game; }
 function finish(r, g, level) {
   if (app.screen !== 'play') return;
-  const all = store.get('best', {}), key = `${g.id}.${level}`, best = r.score > (all[key] || 0) && r.score > 0; if (best) { all[key] = r.score; store.set('best', all); }
+  const all = store.get('best', {}), key = `${g.id}.${level}${g.duo && app.players === 2 ? '.duo' : ''}`, best = r.score > (all[key] || 0) && r.score > 0; if (best) { all[key] = r.score; store.set('best', all); }
   $('#rTitle').textContent = r.title; $('#rScore').textContent = r.score; $('#rBest').textContent = best ? `${g.name}新紀錄` : `${g.name}最高 ${all[key] || 0}`; $('#rStats').innerHTML = r.stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(''); $('#result').dataset.game = g.id;
   $('#rHint').hidden = motion.mode === 'touch'; hud.hint(''); show('result'); r.win ? (sfx.fanfare(), sfx.cheer(1)) : sfx.whistle(); unlockWake();
 }
@@ -123,7 +126,7 @@ function drawCam(now) {
   if (motion.mode !== 'camera' || !video.videoWidth || now - camAt < 0.04 || !['setup', 'count', 'play', 'pause'].includes(app.screen)) return; camAt = now;
   const big = app.screen === 'setup', w = big ? 640 : 240, h = Math.round(w * video.videoHeight / video.videoWidth); if (cam.width !== w || cam.height !== h) { cam.width = w; cam.height = h; }
   cx.save(); cx.translate(w, 0); cx.scale(-1, 1); cx.drawImage(video, 0, 0, w, h);
-  if (motion.raw) { const p = motion.raw, k = w / 240; cx.lineCap = 'round'; cx.lineWidth = 4 * k; cx.strokeStyle = '#fff'; cx.beginPath(); for (const [a, b] of BONES) if ((p[a].visibility ?? 1) > 0.4 && (p[b].visibility ?? 1) > 0.4) { cx.moveTo(p[a].x * w, p[a].y * h); cx.lineTo(p[b].x * w, p[b].y * h); } cx.stroke(); for (const [i, c] of [[15, '#19c8ff'], [16, '#ffcf1a']]) if ((p[i].visibility ?? 1) > 0.3) { cx.fillStyle = c; cx.beginPath(); cx.arc(p[i].x * w, p[i].y * h, 7 * k, 0, 7); cx.fill(); } }
+  for (const p of motion.players ? motion.bodies.map(b => b.raw).filter(Boolean) : motion.raw ? [motion.raw] : []) { const k = w / 240; cx.lineCap = 'round'; cx.lineWidth = 4 * k; cx.strokeStyle = '#fff'; cx.beginPath(); for (const [a, b] of BONES) if ((p[a].visibility ?? 1) > 0.4 && (p[b].visibility ?? 1) > 0.4) { cx.moveTo(p[a].x * w, p[a].y * h); cx.lineTo(p[b].x * w, p[b].y * h); } cx.stroke(); for (const [i, c] of [[15, '#19c8ff'], [16, '#ffcf1a']]) if ((p[i].visibility ?? 1) > 0.3) { cx.fillStyle = c; cx.beginPath(); cx.arc(p[i].x * w, p[i].y * h, 7 * k, 0, 7); cx.fill(); } }
   cx.restore();
 }
 
@@ -147,7 +150,10 @@ let lastFrame = 0;
 function frame(ms) {
   requestAnimationFrame(frame); const now = ms / 1000, raw = lastFrame ? now - lastFrame : 0.016, dt = Math.min(0.05, raw); lastFrame = now;
   motion.update(performance.now() / 1000); drawCam(now); airControl(dt, performance.now() / 1000);
-  if (app.screen === 'setup' && motion.mode === 'camera') { const m = motion, ok = m.tracked && m.raw && m.handsSeen; $('#check').textContent = !m.tracked || !m.raw ? '看不到你，請站到鏡頭前' : !m.handsSeen ? '退後一點，讓兩隻手都入鏡' : m.hipsSeen ? '位置很好' : '可以玩，再退後一步會更準'; $('#check').className = ok ? 'ok' : ''; }
+  if (app.screen === 'setup' && motion.mode === 'camera' && motion.players) {
+    const seen = motion.bodies.filter(b => b.seen), all = seen.length === motion.players, ok = all && seen.every(b => b.hips);
+    $('#check').textContent = !seen.length ? '看不到你，請站到鏡頭前' : !all ? '只看到一個人，請再站開一點' : !ok ? '退後一點，讓腰部入鏡' : motion.players === 2 ? '兩個人都看到了' : '位置很好'; $('#check').className = ok ? 'ok' : '';
+  } else if (app.screen === 'setup' && motion.mode === 'camera') { const m = motion, ok = m.tracked && m.raw && m.handsSeen; $('#check').textContent = !m.tracked || !m.raw ? '看不到你，請站到鏡頭前' : !m.handsSeen ? '退後一點，讓兩隻手都入鏡' : m.hipsSeen ? '位置很好' : '可以玩，再退後一步會更準'; $('#check').className = ok ? 'ok' : ''; }
   if (app.screen === 'play' && app.game) {
     const lost = motion.mode === 'camera' && !motion.tracked; $('#away').hidden = !lost;
     const n = performance.now() / 1000; motion.events.forEach(e => { e.age = n - e.t; });
