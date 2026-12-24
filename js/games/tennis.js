@@ -1,5 +1,6 @@
 import { THREE, mat, shiny, flat, box, ground, mesh, rand, clamp, damp, pick, crowd, paint, grain, sign, only, Particles, Impact, Trail, TimingRing, Avatar, tree, bush } from '../stage.js';
-import { P, newPose, makePose } from '../pose.js';
+import { newPose, makePose } from '../pose.js';
+import { Net, seg, clear, aimX } from '../rally.js';
 
 const G = 9.8, R = 0.075, PZ = 11.3, OZ = -11.4, LEVEL = [{ v: 3.0, err: 0.16, T: 1.75 }, { v: 4.0, err: 0.09, T: 1.5 }, { v: 5.1, err: 0.04, T: 1.25 }];
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PT = ['0', '15', '30', '40'];
@@ -183,59 +184,22 @@ function hold(av, el, wr, r) {
   av.g.updateMatrixWorld(); const a = av.world(el), w = av.world(wr); r.position.copy(w); a.subVectors(w, a).normalize(); a.y += 0.35; r.quaternion.setFromUnitVectors(V(0, 1, 0), a.normalize());
 }
 
-/** 雙人對打：同一個球場，兩個人各從自己那端看。d = 站在哪一端（1 近、-1 遠） */
-export class Versus {
-  constructor(c) {
-    this.c = c; const [a, b] = c.stages, sc = a.scene; b.scene.environment = null; b.scene = sc; this.t = 0; this.goal = 7;
-    a.sky('#2f8fe0', '#d3eefb', 60, 170); a.light({ dir: [-7, 15, 3], area: 14 }); this.crowd = court(sc, true);
-    this.pl = [0, 1].map(i => {
-      const d = i ? -1 : 1, stage = c.stages[i], m = c.motions[i], col = i ? 0x1c6fe0 : 0xe8431f, av = new Avatar({ shirt: col, pants: 0xffffff, cap: i ? 0xffffff : 0xffd21f, shorts: true, long: !!i, hair: i ? 0x5b3a1e : 0x2b1d16, number: { text: `${i + 1}`, color: '#fff' } });
-      m.touchStyle = 'one'; av.g.position.set(0, 0, d * (PZ + 0.35)); av.g.rotation.y = i ? Math.PI : 0; const racket = makeRacket(col); sc.add(av.g, racket); stage.setFov(44); stage.camera.layers.enable(1 + i);
-      return { i, d, m, stage, av, racket, hud: c.huds[i], ring: new TimingRing(sc, 0.32, 1 + i), tx: 0, cx: 0, pts: 0, perfect: 0, power: 0, aces: 0 };
-    });
-    this.ball = makeBall(); sc.add(this.ball); this.v = V(0, 0, 0); this.trail = new Trail(sc, 0xf4ffb0, 0.06, 14); this.fx = new Particles(sc, 120, 0.05); this.imp = new Impact(sc);
-    this.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.13, 16), flat(0x000000, { transparent: true, opacity: 0.35 })); this.shadow.rotation.x = -Math.PI / 2; sc.add(this.shadow);
-    this.server = 0; this.best = 0; this.rally = 0; this.state = 'wait'; this.at = 0.6; this.hud();
-  }
-  hud() { this.pl.forEach((p, i) => { p.hud.score([{ k: '你', v: p.pts }, { k: '對手', v: this.pl[1 - i].pts }]); p.hud.lead(p.pts > this.pl[1 - i].pts); }); }
-  serve() { const p = this.pl[this.server]; this.state = 'serve'; this.rally = 0; this.q = null; this.trail.clear(); this.v.set(0, 0, 0); p.tx = 0; p.hud.hint('揮拍發球'); this.pl[1 - this.server].hud.hint('準備接球'); }
-  // 由 p 打出去，換另一邊接
-  send(p, x, z, T) {
-    launch(this.ball.position, this.v, V(x, 0, z), T); this.trail.clear(); this.bounces = 0; const o = this.to = this.pl[1 - p.i]; this.from = p; this.state = 'rally'; this.q = null; p.ring.hide(); p.tx = p.av.g.position.x * 0.35;
-    const h = predict(this.ball.position, this.v, o.d * (PZ - 0.25)); this.hitT = this.t + h.t; this.hitP = h.p; h.p.y = clamp(h.p.y, 0.5, 1.7); this.lead = Math.min(1.3, h.t); o.tx = h.p.x - o.m.side * o.d * 0.68;
-  }
-  hit(p, e, off) {
-    const q = 1 - Math.abs(off) / 0.3, perfect = Math.abs(off) < 0.085, o = this.pl[1 - p.i], sp = Math.round(70 + e.power * 95 + q * 25); p.power = Math.max(p.power, sp); this.rally++; this.best = Math.max(this.best, this.rally); this.ball.position.lerp(this.hitP, 0.5);
-    const x = perfect ? aimShot(off, q, true, 1, o.av.g.position.x, 0) : aimShot(off, q, false, p.m.side, 0, this.c.level) * p.d;
-    if (perfect) { p.perfect++; p.hud.toast('完美擊球', `${sp} km/h`, 'good'); p.stage.shake = 0.5; this.imp.hit(this.ball.position, 0xffe14a, 1.1); }
-    this.fx.burst(this.ball.position, perfect ? 22 : 8, perfect ? [0xffe14a, 0xffffff] : [0xffffff], 3); this.c.sfx.racket(e.power);
-    // 來回越久球越快，總會分出勝負
-    const T = Math.max(0.95, 1.62 - e.power * 0.36 - q * 0.14 - this.rally * 0.02) * [1.12, 1, 0.9][this.c.level]; this.send(p, x, -p.d * (rand(7.8, 10.2) - (1 - q) * 2), T);
-  }
-  point(w, why) {
-    const p = this.pl[w], o = this.pl[1 - w]; p.pts++; p.hud.toast('得分', why, 'good'); o.hud.toast(why, '', 'bad'); this.crowd.cheer(1); this.c.sfx.gate(); this.hud(); this.pl.forEach(k => k.ring.hide()); this.server = w; this.state = 'wait'; this.at = this.t + 1.8;
-    if (p.pts >= this.goal && p.pts - o.pts >= 2 || p.pts >= 11) { this.state = 'over'; this.win = w; this.at = this.t + 2; for (let i = 0; i < 4; i++) this.fx.burst(p.av.g.position.clone().setY(2), 25, [0xffd21f, 0xff5a36, 0x3dff7c, 0xffffff], 5); }
-  }
-  update(dt) {
-    const { sfx } = this.c, b = this.ball.position, t = this.t += dt;
-    if (this.state === 'wait' && t > this.at) this.serve();
-    if (this.state === 'over' && t > this.at) { this.state = 'end'; this.c.finish({ win: this.win, duo: this.pl.map(p => ({ score: p.pts, stats: [['完美擊球', p.perfect], ['最快球速', `${p.power} km/h`], ['最長來回', `${this.best} 拍`]] })) }); return; }
-    for (const p of this.pl) for (const e of p.m.events) if (e.type === 'swing' && e.hand === p.m.hand) {
-      sfx.whoosh(); const at = t - e.age - p.m.latency;
-      if (this.state === 'serve' && p.i === this.server) { this.pl.forEach(k => k.hud.hint('')); b.set(p.av.g.position.x + p.m.side * p.d * 0.3, 2.45, p.d * (PZ - 0.2)); this.rally = 1; sfx.racket(e.power); p.power = Math.max(p.power, Math.round(90 + e.power * 100)); this.send(p, rand(-2.4, 2.4), -p.d * rand(4.9, 6), 1.25 - e.power * 0.3); }
-      else if (this.state === 'rally' && this.to === p && !this.q && at > this.hitT - 0.34 && at < this.hitT + 0.28) this.q = { e, off: at - this.hitT };
-    }
-    if (this.q && this.state === 'rally' && t >= this.hitT - 0.05) this.hit(this.to, this.q.e, this.q.off);
-    if (this.state === 'serve') { const p = this.pl[this.server]; b.set(p.av.g.position.x - p.m.side * p.d * 0.35, 1.15 + Math.sin(t * 5) * 0.06, p.d * (PZ - 0.1)); }
-    else {
-      if (step(b, this.v, dt)) { this.bounces++; if (Math.abs(this.v.y) > 0.8) sfx.bounce(); this.fx.burst(b, 5, [0xe08a5c], 1.2, { up: 1, life: 0.4 }); if (this.state === 'rally' && this.bounces === 1 && (Math.abs(b.x) > 4.3 || Math.abs(b.z) > 12.1)) this.point(this.to.i, '出界'); }
-      this.trail.push(b);
-    }
-    if (this.state === 'rally') { const o = this.to; o.ring.show(this.hitP, this.hitT - t, this.lead, o.stage.camera); if (t > this.hitT + 0.28 + o.m.latency) this.point(this.from.i, '沒打到'); }
-    for (const p of this.pl) {
-      const g = p.av.g.position, cam = p.stage.camera, R2 = p.m.hand === 'R'; g.x = damp(g.x, p.tx, 5, dt); p.av.pose(p.m.pose); hold(p.av, R2 ? 14 : 13, R2 ? 16 : 15, p.racket);
-      p.cx = damp(p.cx, g.x * 0.55, 4, dt); cam.position.set(p.cx, 3.1, p.d * (PZ + 5.9)); cam.lookAt(p.cx * 0.6, 0.75, -p.d); this.imp.update(dt / 2, cam);
-    }
-    this.shadow.position.set(b.x, 0.02, b.z); this.shadow.scale.setScalar(clamp(1.3 - b.y * 0.14, 0.4, 1.3)); this.fx.update(dt); this.trail.update(this.pl[0].stage.camera); this.crowd.update(dt, t);
-  }
-}
+const avatar = i => new Avatar({ shirt: i ? 0x1c6fe0 : 0xe8431f, pants: 0xffffff, cap: i ? 0xffffff : 0xffd21f, shorts: true, long: !!i, hair: i ? 0x5b3a1e : 0x2b1d16, number: { text: `${i + 1}`, color: '#fff' } });
+/** 雙人與連線對打用共用的對打核心，先拿七分 */
+const K = {
+  goal: 7, base: PZ + 0.35, reach: 0.68, behind: 0.6, fov: 44, ring: 0.32, r: R, rest: 0.7, kill: '致勝重擊', kmh: [70, 95], pop: 1.1, trail: [0xf4ffb0, 0.06],
+  build(st, sc) { st.sky('#2f8fe0', '#d3eefb', 60, 170); st.light({ dir: [-7, 15, 3], area: 14 }); return court(sc, true); },
+  ball: makeBall, avatar, tool: i => makeRacket(i ? 0x1c6fe0 : 0xe8431f),
+  cam: (p, cam) => { cam.position.set(p.cx * 0.55, 3.1, p.d * (PZ + 5.9)); cam.lookAt(p.cx * 0.33, 0.75, -p.d); },
+  held: (p, t) => V(p.x - p.side * p.d * 0.35, 1.15 + Math.sin(t * 5) * 0.06, p.d * (p.z - 0.45)),
+  // 落地彈一下再到對方面前
+  to(n, p, x, z, T, extra) {
+    const a = n.ball.position, land = V(x, R, -p.d * z), s = clear(seg(a, land, T), 1.12), k = 0.86 / T, T2 = Math.max(0.16, (PZ - 0.25 - z) / Math.abs((land.z - a.z) * k)), end = V(clamp(x + (x - a.x) * k * T2, -5.4, 5.4), clamp(0.35 + T2 * 2.2, 0.55, 1.35), -p.d * (PZ - 0.25)); return { to: n.other(p), segs: [s, seg(land, end, T2)], kind: 'flat', ...extra };
+  },
+  serve(n, p, e) { n.ball.position.set(p.x + p.side * p.d * 0.3, 2.45, p.d * (PZ - 0.2)); return K.to(n, p, rand(-2.4, 2.4), rand(4.9, 6), 1.25 - e.power * 0.3, { name: '發球' }); },
+  shot(n, p, e, off, q, perfect) { // 來回越久球越快，總會分出勝負
+    const T = Math.max(0.95, 1.62 - e.power * 0.36 - q * 0.14 - n.rally * 0.02) * [1.12, 1, 0.9][n.c.level], strong = perfect && e.power > 0.6; return K.to(n, p, aimX(n, p, off, perfect, 3.1), rand(7.8, 10.2) - (1 - q) * 2, T * (strong ? 0.92 : 1), { press: strong ? 1 : perfect ? 0.5 : 0, name: strong ? '重擊' : '' });
+  },
+  sound: (s, p) => s.racket(p), joint(n) { n.c.sfx.bounce(); n.fx.burst(n.ball.position, 5, [0xe08a5c], 1.2, { up: 1, life: 0.4 }); }, land: n => n.c.sfx.bounce(),
+};
+export class Versus extends Net { constructor(c) { super(c, K); } }

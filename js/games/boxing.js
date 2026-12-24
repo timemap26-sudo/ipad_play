@@ -117,20 +117,28 @@ export class Versus {
       p.fx.m.layers.set(mine); av.arm = J => { const q = p.punch; if (!q) return; const k = clamp((this.t - q.t0) / 0.2, 0, 1), out = this.t > q.at ? clamp(1 - (this.t - q.at) / 0.18, 0, 1) : k, R = q.hand === 'R', to = V(R ? 0.05 : -0.05, 0.62, -0.75), w = J[R ? 16 : 15].clone().lerp(to, out); ik(J[R ? 12 : 11], w, 0.28, 0.26, V(R ? 0.6 : -0.6, -1, 0.3), J[R ? 14 : 13], J[R ? 16 : 15]); };
       return p;
     });
+    const on = this.on = c.online; this.mine = p => !on || p.i === on.me; on?.on('act', (d, f) => { const p = this.pl[f]; if (p && this.state === 'fight') this.jab(p, d.h === 'L' ? 'L' : 'R', clamp(+d.w || 0, 0, 1), !!d.k); }); on?.on('res', (d, f) => { const o = this.pl[f]; if (o && ['miss', 'block', 'hit'].includes(d.r)) { o.hp = clamp(+d.hp || 0, 0, 100); this.outcome(this.pl[1 - f], d.r, +d.d || 0, !!d.b, d.h === 'L' ? 'L' : 'R', clamp(+d.w || 0, 0, 1)); } });
     this.t = 0; this.left = 60; this.state = 'fight'; c.sfx.bell(); this.pl.forEach(p => p.hud.hint('出拳進攻，看到紅拳就側身或護臉')); this.hud();
   }
   hud() { this.pl.forEach((p, i) => { const o = this.pl[1 - i]; p.hud.score([{ k: '你', v: Math.max(0, Math.ceil(p.hp)), bar: p.hp / 100, bar2: p.st }, { k: '時間', v: Math.max(0, Math.ceil(this.left)) }, { k: '對手', v: Math.max(0, Math.ceil(o.hp)), bar: o.hp / 100 }]); p.hud.lead(p.hp > o.hp); }); }
   guard(p) { const m = p.m; return m.mode === 'touch' ? p.idle > 0.4 : m.R.y > -0.25 && m.L.y > -0.25 && Math.abs(m.R.x) < 0.62 && Math.abs(m.L.x) < 0.62; }
   throw(p, e) {
-    if (p.punch && this.t < p.punch.at + 0.1) return; const weak = p.st < 0.2; p.thrown++; p.punch = { hand: e.hand, t0: this.t, at: this.t + 0.3, power: e.power * (weak ? 0.3 : 1), weak }; p.st = Math.max(0, p.st - 0.2); p.gl[e.hand === 'R' ? 1 : 0].lunge = 1; this.c.sfx.whoosh(); if (weak) p.hud.toast('沒力了', '休息一下再出拳', 'bad');
+    if (p.punch && this.t < p.punch.at + 0.1) return; const weak = p.st < 0.2; this.jab(p, e.hand, e.power * (weak ? 0.3 : 1), weak); this.on?.send('act', { h: e.hand, w: e.power * (weak ? 0.3 : 1), k: weak }); if (weak) p.hud.toast('沒力了', '休息一下再出拳', 'bad');
   }
+  jab(p, hand, power, weak) { p.thrown++; p.punch = { hand, t0: this.t, at: this.t + 0.3, power, weak }; p.st = Math.max(0, p.st - 0.2); p.gl[hand === 'R' ? 1 : 0].lunge = 1; this.c.sfx.whoosh(); }
+  // 由被打的那一方判定；連線時另一台只等結果
   land(p) {
-    const { sfx } = this.c, o = this.pl[1 - p.i], q = p.punch, pos = V(q.hand === 'R' ? 0.1 * p.d : -0.1 * p.d, 1.62, -0.72 * p.d).setX(o.av.g.position.x), t = this.t; q.done = true;
-    if (t - o.dodgeT < 0.7 || o.m.crouch > 0.5) { o.dodge++; o.counter = t; o.st = Math.min(1, o.st + 0.2); p.hud.toast('被閃過', '', ''); o.hud.toast('閃過了', '快反擊', 'good'); return; }
-    if (this.guard(o) && o.st > 0.12) { o.block++; o.st -= 0.16; o.hp -= (1 + q.power) * this.dmg; sfx.block(); p.fx.burst(pos, 6, [0x9db8ff, 0xffffff], 2, { life: 0.3 }); p.hud.toast('被擋下', '', ''); o.hud.toast('擋下', '', 'good'); o.stage.shake = 0.3; return; }
-    const back = t - p.counter < 1.3, d = (3.5 + q.power * 6) * (back ? 1.8 : 1) * (q.weak ? 0.4 : 1) * this.dmg; o.hp -= d; p.hit++; o.rec = 1; o.recS = q.hand === 'R' ? 1 : -1; if (back) p.counter = -9;
-    sfx.punch(back ? 1 : q.power); p.imp.hit(pos, back ? 0xff8a3c : 0xffe14a, back ? 1 : 0.6); p.fx.burst(pos, back ? 30 : 14, [0xffffff, 0xffe14a], 3.5, { life: 0.5 }); p.stage.shake = 0.5; o.stage.shake = 1.1; o.hud.flash(); p.hud.toast(back ? '反擊命中' : '命中', `-${Math.round(d)}`, 'good'); this.crowd.cheer(back ? 1.2 : 0.6);
-    if (o.hp <= 0) { this.end(p.i, '擊倒'); }
+    const o = this.pl[1 - p.i], q = p.punch, t = this.t; q.done = true; if (!this.mine(o)) return; let r = 'hit', d = 0, back = false;
+    if (t - o.dodgeT < 0.7 || o.m.crouch > 0.5) r = 'miss'; else if (this.guard(o) && o.st > 0.12) { r = 'block'; d = (1 + q.power) * this.dmg; } else { back = t - p.counter < 1.3; d = (3.5 + q.power * 6) * (back ? 1.8 : 1) * (q.weak ? 0.4 : 1) * this.dmg; }
+    o.hp = Math.max(0, o.hp - d); this.on?.send('res', { r, d, b: back, hp: o.hp, h: q.hand, w: q.power }); this.outcome(p, r, d, back, q.hand, q.power);
+  }
+  outcome(p, r, d, back, hand, power) {
+    const { sfx } = this.c, o = this.pl[1 - p.i], pos = V(0, 1.62, -0.72 * p.d).setX(o.av.g.position.x), t = this.t; if (this.state !== 'fight') return;
+    if (r === 'miss') { o.dodge++; o.counter = t; o.st = Math.min(1, o.st + 0.2); p.hud.toast('被閃過', '', ''); o.hud.toast('閃過了', '快反擊', 'good'); return; }
+    if (r === 'block') { o.block++; o.st -= 0.16; sfx.block(); p.fx.burst(pos, 6, [0x9db8ff, 0xffffff], 2, { life: 0.3 }); p.hud.toast('被擋下', '', ''); o.hud.toast('擋下', '', 'good'); o.stage.shake = 0.3; if (o.hp <= 0) this.end(p.i, '擊倒'); return; }
+    p.hit++; o.rec = 1; o.recS = hand === 'R' ? 1 : -1; if (back) p.counter = -9;
+    sfx.punch(back ? 1 : power); p.imp.hit(pos, back ? 0xff8a3c : 0xffe14a, back ? 1 : 0.6); p.fx.burst(pos, back ? 30 : 14, [0xffffff, 0xffe14a], 3.5, { life: 0.5 }); p.stage.shake = 0.5; o.stage.shake = 1.1; o.hud.flash(); p.hud.toast(back ? '反擊命中' : '命中', `-${Math.round(d)}`, 'good'); this.crowd.cheer(back ? 1.2 : 0.6);
+    if (o.hp <= 0) this.end(p.i, '擊倒');
   }
   end(w, why) { this.state = 'ko'; this.win = w; this.at = this.t + 2.8; this.why = why; this.c.sfx.bell(); this.crowd.cheer(1.8); this.pl.forEach(p => p.hud.toast(w < 0 ? '平手' : p.i === w ? (why === '擊倒' ? '擊倒對手' : '判定勝') : why === '擊倒' ? '你被擊倒了' : '判定敗', '', w === p.i ? 'good' : 'bad')); }
   update(dt) {

@@ -37,6 +37,7 @@ class Player {
 }
 
 export default class Hula {
+  get points() { return this.pl[0].pts; }
   constructor(c) {
     this.c = c; const { stage: s, motion: m } = c, sc = s.scene; this.lv = LEVEL[c.level]; this.duo = c.players === 2; c.motions.forEach(p => { p.touchStyle = 'both'; }); this.ar = m.mode === 'camera';
     s.light({ amb: 2.1, sun: 1.8, dir: [-3, 9, 7], area: 8 }); s.setFov(45); s.camera.position.set(0, 0, D); s.camera.lookAt(0, 0, 0);

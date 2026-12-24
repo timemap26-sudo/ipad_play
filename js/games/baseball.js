@@ -5,7 +5,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z), MOUND = -17.6, FENCE = 108;
 const LEVEL = [{ s: 1.25, kinds: 2 }, { s: 1, kinds: 4 }, { s: 0.8, kinds: 5 }];
 const KINDS = [{ n: '直球', T: 0.95, k: 138, bx: 0, by: 0 }, { n: '慢速球', T: 1.3, k: 105, bx: 0, by: -0.15 }, { n: '曲球', T: 1.2, k: 115, bx: 0.5, by: -0.75 }, { n: '滑球', T: 1.02, k: 128, bx: -0.75, by: -0.1 }, { n: '火球', T: 0.78, k: 156, bx: 0, by: 0.1 }];
 
-export function stadium(sc, { night = false } = {}) {
+export function stadium(sc, { night = false, title = night ? '投球挑戰' : '全壘打賽' } = {}) {
   const turf = (c, n) => grain(c, ['#2f8a40', '#7cc46a', '#1f7434'], [n, n]), soil = n => grain('#c58a55', ['#a86d3c', '#e0ab78', '#8f5a30'], [n, n]);
   const grass = mat(0xffffff, { map: turf('#4aab55', 0.12) }), dirtM = mat(0xffffff, { map: soil(6) }), dirtS = mat(0xffffff, { map: soil(2) });
   sc.add(ground(420, 420, 0xffffff, [0, -0.04, -60], turf('#3f9b4a', 70)));
@@ -34,7 +34,7 @@ export function stadium(sc, { night = false } = {}) {
   else for (let i = 0; i < 34; i++) { const h = rand(14, 46), x = (i - 16.5) * 9 + rand(-2, 2), b = box(rand(6, 9), h, 6, pick([0x1a2558, 0x202c66, 0x162050]), [x, h / 2, -168], false); b.material.fog = false; sc.add(b); for (let k = 0; k < 7; k++) sc.add(mesh(new THREE.PlaneGeometry(1, 1.3), flat(0xffe9a8, { fog: false }), [x + pick([-2, 0, 2]), rand(8, Math.max(9, h - 2)), -164.9], false)); }
   for (const x of [-62, 62]) { sc.add(box(1.3, 34, 1.3, 0xdfe6ea, [x, 17, -122], false)); const p = mesh(new THREE.BoxGeometry(17, 9, 1), flat(0x2a3148, { fog: false }), [x, 37, -121], false); sc.add(p); for (let i = 0; i < 12; i++) { const X = x + (i % 4 - 1.5) * 4, Y = 37 + (Math.floor(i / 4) - 1) * 2.8; sc.add(mesh(new THREE.CircleGeometry(1.15, 16), flat(0xfffbe0, { fog: false }), [X, Y, -120.3], false)); } sc.add(glow(0xfff1c0, night ? 52 : 26, [x, 37, -119], night ? 0.75 : 0.35)); if (night) sc.add(beam(0xcfe0ff, 26, 120, [x, 37, -121], [x * 0.1, 0, -20], 0.1)); }
   const by = night ? 29 : 21, board = box(34, 13, 1, 0x112a22, [0, by, -128], false); sc.add(board, box(1, by, 1, 0x112a22, [-13, by / 2, -128], false), box(1, by, 1, 0x112a22, [13, by / 2, -128], false));
-  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 390; const x = cv.getContext('2d'); x.fillStyle = '#ffd21f'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '900 190px "Chiron GoRound TC", "PingFang TC", sans-serif'; x.fillText(night ? '投球挑戰' : '全壘打賽', 512, 205);
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 390; const x = cv.getContext('2d'); x.fillStyle = '#ffd21f'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '900 190px "Chiron GoRound TC", "PingFang TC", sans-serif'; x.fillText(title, 512, 205, 980);
   const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; const face = new THREE.Mesh(new THREE.PlaneGeometry(33, 12.6), flat(0xffffff, { map: tx, transparent: true, fog: false })); face.position.set(0, by, -127.3); sc.add(face);
   return cr;
 }
@@ -45,8 +45,7 @@ export const makeBaseball = () => {
 
 export default class Baseball {
   constructor(c) {
-    this.c = c; const { stage: s, motion: m } = c, sc = s.scene; this.lv = LEVEL[c.level]; m.touchStyle = 'both';
-    s.sky('#1f7ddb', '#d9effa', 110, 420, { sunY: 0.24 }); s.light({ dir: [8, 12, 5], area: 6, center: [0, 0, 0] }); this.crowd = stadium(sc);
+    this.c = c; const { stage: s, motion: m } = c, sc = s.scene; this.lv = LEVEL[c.level]; m.touchStyle = 'both'; this.wind = 1.25; this.scenery(s, sc);
     this.side = m.side;
     this.me = new Avatar({ shirt: 0xf6f6f2, pants: 0xf6f6f2, cap: c.i ? 0x1c6fe0 : 0xc8202f, shoes: 0x1a1a1a, trim: c.i ? 0x1c6fe0 : 0xc8202f, number: { text: '24', color: c.i ? '#1c6fe0' : '#c8202f' } }); this.me.g.position.set(-this.side * 1.05, 0, 0.55); sc.add(this.me.g);
     this.pit = new Avatar({ shirt: 0x1d3f8f, pants: 0xe9e9e4, cap: 0x1d3f8f, shoes: 0x1a1a1a }); this.pit.g.rotation.y = Math.PI; this.pit.g.position.set(0, 0.24, MOUND); sc.add(this.pit.g); this.pp = newPose();
@@ -62,18 +61,21 @@ export default class Baseball {
     this.camP = V(this.side * (c.players > 1 ? -0.2 : 0.35), 1.75, c.players > 1 ? 5.1 : 4.6); this.look = V(0, 1.15, -12); s.setFov(40); s.camera.position.copy(this.camP); s.camera.lookAt(this.look);
     this.state = 'wait'; this.at = 1.2; this.ball.visible = false; this.hud();
   }
+  scenery(s, sc) { s.sky('#1f7ddb', '#d9effa', 110, 420, { sunY: 0.24 }); s.light({ dir: [8, 12, 5], area: 6, center: [0, 0, 0] }); this.crowd = stadium(sc); }
+  done() { return this.n >= this.total; }
+  end() { const s = this.stats; this.c.finish({ win: s.hr >= 3, title: s.hr >= 6 ? '全壘打王' : s.hr >= 3 ? '強打者' : '練習結束', score: s.pts, stats: [['全壘打', `${s.hr} 支`], ['安打', `${s.hits} 支`], ['最遠距離', `${s.far} 公尺`], ['最長連發', `${s.bestStreak} 支`]] }); }
   get points() { return this.stats.pts; }
   hud() { this.c.hud.score([...(this.c.players > 1 ? [{ k: '分數', v: this.stats.pts }] : []), { k: '全壘打', v: this.stats.hr }, { k: '最遠', v: `${this.stats.far}`, s: '公尺' }, { k: '剩餘', v: this.total - this.n, s: '球' }]); }
-  windup() { this.state = 'windup'; this.n++; this.w0 = this.t; const R = (a, b) => a + this.c.rng() * (b - a); this.kind = KINDS[Math.floor(this.c.rng() * this.lv.kinds)]; this.T = this.kind.T * this.lv.s; this.end = V(R(-0.2, 0.2), R(0.75, 1.15), 0); this.swung = false; this.q = null; this.hud(); }
-  ballAt(k) { const a = this.from, b = this.end, c = Math.sin(Math.min(k, 1) * Math.PI), kd = this.kind; return V(a.x + (b.x - a.x) * k + kd.bx * c * 0.5, a.y + (b.y - a.y) * k + c * (0.32 - kd.by * 0.5), a.z + (b.z - a.z) * k); }
+  windup() { this.state = 'windup'; this.n++; this.w0 = this.t; const R = (a, b) => a + this.c.rng() * (b - a); this.kind = KINDS[Math.floor(this.c.rng() * this.lv.kinds)]; this.T = this.kind.T * this.lv.s; this.plate = V(R(-0.2, 0.2), R(0.75, 1.15), 0); this.swung = false; this.q = null; this.hud(); }
+  ballAt(k) { const a = this.from, b = this.plate, c = Math.sin(Math.min(k, 1) * Math.PI), kd = this.kind; return V(a.x + (b.x - a.x) * k + kd.bx * c * 0.5, a.y + (b.y - a.y) * k + c * (0.32 - kd.by * 0.5), a.z + (b.z - a.z) * k); }
   after(d) { this.state = 'after'; this.at = this.t + d; this.ring.hide(); }
   hit(q) {
     const { hud, sfx, stage } = this.c, off = q.off, a = Math.abs(off), ql = clamp(1 - a / 0.2, 0, 1), perfect = a < 0.065;
     const ang = clamp(off / 0.2, -1, 1) * 58 * this.side * Math.PI / 180;
     const sp = 23 + ql * 13 + q.e.power * 5 + (perfect ? 4 : 0), el = (perfect ? rand(26, 33) : rand(28 - (1 - ql) * 34, 32 + (1 - ql) * 26)) * Math.PI / 180;
-    this.ball.position.copy(this.end); this.v.set(Math.sin(ang) * Math.cos(el) * sp, Math.sin(el) * sp, -Math.cos(ang) * Math.cos(el) * sp);
+    this.ball.position.copy(this.plate); this.v.set(Math.sin(ang) * Math.cos(el) * sp, Math.sin(el) * sp, -Math.cos(ang) * Math.cos(el) * sp);
     this.state = 'fly'; this.f0 = this.t; this.ang = ang; this.foul = Math.abs(ang) > Math.PI / 4; this.first = null; this.over = false; this.perfect = perfect; this.trail.clear();
-    sfx.bat(ql); this.imp.hit(this.end, perfect ? 0xffe14a : 0xffffff, perfect ? 1.4 : 0.7); this.fx.burst(this.end, perfect ? 40 : 14, [0xffe14a, 0xffffff], perfect ? 6 : 3.5); stage.shake = perfect ? 1 : 0.4; if (perfect) hud.toast('正中球心', '', 'good'); this.ring.hide();
+    sfx.bat(ql); this.imp.hit(this.plate, perfect ? 0xffe14a : 0xffffff, perfect ? 1.4 : 0.7); this.fx.burst(this.plate, perfect ? 40 : 14, [0xffe14a, 0xffffff], perfect ? 6 : 3.5); stage.shake = perfect ? 1 : 0.4; if (perfect) hud.toast('正中球心', '', 'good'); this.ring.hide();
   }
   settle() {
     const { hud, sfx } = this.c, s = this.stats, p = this.first, d = Math.round(Math.hypot(p.x, p.z));
@@ -90,11 +92,11 @@ export default class Baseball {
     if (this.state === 'wait' && t > this.at) this.windup();
     if (this.state === 'after' && t > this.at) {
       this.ball.visible = false; this.trail.clear();
-      if (this.n >= this.total) { this.state = 'end'; const s = this.stats; this.c.finish({ win: s.hr >= 3, title: s.hr >= 6 ? '全壘打王' : s.hr >= 3 ? '強打者' : '練習結束', score: s.pts, stats: [['全壘打', `${s.hr} 支`], ['安打', `${s.hits} 支`], ['最遠距離', `${s.far} 公尺`], ['最長連發', `${s.bestStreak} 支`]] }); return; }
+      if (this.done()) { this.state = 'end'; this.end(); return; }
       this.state = 'wait'; this.at = t + 0.8;
     }
     // 投手動作
-    const w = this.state === 'windup' ? (t - this.w0) / 1.25 : this.state === 'pitch' || this.state === 'fly' ? 1.2 : 0;
+    const w = this.state === 'windup' ? (t - this.w0) / this.wind : this.state === 'pitch' || this.state === 'fly' ? 1.2 : 0;
     const up = clamp(w * 2, 0, 1), th = clamp((w - 0.72) / 0.28, 0, 1);
     makePose(this.pp, { hr: w <= 0 ? [0.08, 0.32, -0.25] : [0.35 + 0.15 * up - th * 0.45, 0.35 + up * 0.5 - th * 0.75, 0.25 * up - th * 0.75], hl: [-0.1 - up * 0.2, 0.32 + up * 0.1 - th * 0.2, -0.3 - up * 0.15 + th * 0.2], twist: -0.7 * up + th * 1.1, pitch: th * 0.7, stepL: -Math.sin(clamp(w, 0, 1) * Math.PI) * 0.4 - th * 0.35, stance: 0.16 });
     this.pit.pose(this.pp);
@@ -110,7 +112,7 @@ export default class Baseball {
       } else if (this.state === 'wait' || this.state === 'windup') { this.swingT = t; sfx.whoosh(); }
     }
     if (this.state === 'pitch') {
-      const k = (t - this.p0) / this.T; b.copy(this.ballAt(Math.min(k, 1.09))); this.trail.push(b); this.ring.show(this.end, (1 - k) * this.T, this.T * 0.95, stage.camera);
+      const k = (t - this.p0) / this.T; b.copy(this.ballAt(Math.min(k, 1.09))); this.trail.push(b); this.ring.show(this.plate, (1 - k) * this.T, this.T * 0.95, stage.camera);
       if (this.q && k >= 0.97) this.hit(this.q);
       else if (k > 1.07 + (0.2 + m.latency) / this.T) { // 等延遲的揮棒資料
         sfx.mitt(); this.stats.streak = 0; this.hud(); hud.toast(this.swung ? '揮空' : '沒有揮棒', this.swung ? this.missWhy : `${this.kind.n} ${this.kind.k} km/h`, 'bad'); this.ball.visible = false; this.after(1.5);

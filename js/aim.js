@@ -65,3 +65,14 @@ export class Trigger {
 
 /** 風：x 為橫向 m/s，正值往右 */
 export const windText = x => (Math.abs(x) < 0.3 ? '無風' : `${x > 0 ? '往右' : '往左'} ${Math.abs(x).toFixed(1)}`);
+
+/** 投籃：手從胸口往上推過肩膀。兩手或單手都可以；觸控是往上滑 */
+export class Shot {
+  constructor(m) { this.m = m; this.cool = 0; this.t = 0; }
+  update(dt, events) {
+    const m = this.m; this.t += dt; if (this.t < this.cool) return null;
+    if (m.mode === 'touch') { const e = events.find(e => e.type === 'swing' && e.vy > 0); return e ? this.fire(e.power) : null; }
+    for (const h of [m.dom, m.off]) { if (h.vis < 0.25 || h.y < 0.34) continue; const low = h.hist?.some(q => h.hist.at(-1).t - q.t < 0.55 && q.y < 0.12); if (low && h.vy > 1.5 / m.sensitivity) return this.fire(clamp(h.vy / 6, 0.1, 1)); } return null;
+  }
+  fire(power) { this.cool = this.t + 0.7; return { power }; }
+}

@@ -227,12 +227,12 @@ export function crowd(scene, rows, { colors = [0xe4572e, 0xffffff, 0x2f7fd1, 0xf
   const skins = [0xf0c09a, 0xd9a06f, 0x9a6642, 0xf5d0ae];
   people.forEach((_, i) => { body.setColorAt(i, c.set(pick(colors))); arms.setColorAt(i * 2, c); arms.setColorAt(i * 2 + 1, c); head.setColorAt(i, c.set(pick(skins))); hair.setColorAt(i, c.set(pick([0x1d1512, 0x3a2418, 0x5e3a20, 0x111111, 0xe8453c, 0xffd21f]))); });
   const phase = people.map(() => Math.random() * 6);
-  const all = [body, head, hair, arms]; scene.add(...all); all.forEach(o => { o.frustumCulled = false; });
+  const all = [body, head, hair, arms]; scene.add(...all); const mid = new THREE.Vector3(); people.forEach(p => mid.add(new THREE.Vector3(...p))); mid.divideScalar(Math.max(1, people.length)); const far = Math.max(0, ...people.map(p => mid.distanceTo(new THREE.Vector3(...p)))) + 2; all.forEach(o => { o.boundingSphere = new THREE.Sphere(mid, far); }); // 看不到的看台不用畫
   let hype = 0, acc = 1;
   const api = {
     cheer(v = 1) { hype = Math.max(hype, v); },
     update(dt, t) {
-      hype = Math.max(0, hype - dt * 0.45); acc += dt; if (acc < 0.05) return; acc = 0;
+      hype = Math.max(0, hype - dt * 0.45); acc += dt; if (acc < 0.05) return; acc = 0; arms.visible = hype > 0.15;
       people.forEach((p, i) => {
         const j = Math.max(0, Math.sin(t * (hype > 0 ? 9 : 1.6) + phase[i])) * (0.03 + hype * 0.4);
         body.setMatrixAt(i, m.makeTranslation(p[0], p[1] + 0.42 + j, p[2])); head.setMatrixAt(i, m.makeTranslation(p[0], p[1] + 1.02 + j, p[2])); hair.setMatrixAt(i, m.makeTranslation(p[0], p[1] + 1.05 + j, p[2]));

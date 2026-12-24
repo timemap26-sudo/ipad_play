@@ -39,3 +39,16 @@ export function gun(long = false) {
   else { const s = mesh(new THREE.BoxGeometry(0.06, 0.075, 0.3), body, [0, 0.02, -0.12], false), h = mesh(new THREE.BoxGeometry(0.052, 0.17, 0.075), metal, [0, -0.08, 0], false); h.rotation.x = 0.22; const tg = mesh(new THREE.TorusGeometry(0.026, 0.006, 8, 18), metal, [0, -0.035, -0.07], false); tg.rotation.y = Math.PI / 2; g.add(s, h, tg, box(0.012, 0.018, 0.02, 0xffffff, [0, 0.067, -0.25], false)); cyl(0.02, 0.05, metal, 0, 0.025, -0.28); g.muzzle = V(0, 0.025, -0.32); }
   return g;
 }
+
+/** 把一組零件依材質合併成少數幾個網格，減少繪製次數（賽車、看台布景） */
+export function fuse(src) {
+  src.updateMatrixWorld(true); const inv = src.matrixWorld.clone().invert(), bag = new Map(), M = new THREE.Matrix4();
+  src.traverse(o => { if (!o.isMesh || o.isInstancedMesh) return; const m = o.material, k = [m.type, m.color?.getHex(), m.roughness, m.metalness, m.map?.uuid, m.opacity, m.side, m.fog, m.flatShading, m.emissive?.getHex(), o.castShadow].join(); if (!bag.has(k)) bag.set(k, { m, s: o.castShadow, r: o.receiveShadow, g: [] }); const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()); g.applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld)); bag.get(k).g.push(g); });
+  const out = new THREE.Group();
+  for (const b of bag.values()) { const n = b.g.reduce((a, g) => a + g.attributes.position.count, 0), geo = new THREE.BufferGeometry(); for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]]) { const a = new Float32Array(n * size); let i = 0; for (const g of b.g) { const s = g.attributes[name]; if (s) a.set(s.array, i); i += g.attributes.position.count * size; } geo.setAttribute(name, new THREE.BufferAttribute(a, size)); } b.g.forEach(g => g.dispose()); const m = new THREE.Mesh(geo, b.m); m.castShadow = b.s; m.receiveShadow = b.r; out.add(m); }
+  return out;
+}
+
+/** 把單人、分割畫面、連線三種情況統一成座位清單。local = 這台裝置上的人 */
+export const seats = c => (c.stages ? c.stages.map((stage, i) => ({ i, stage, m: c.motions[i], hud: c.huds[i], local: !c.online || i === c.online.me })) : [{ i: 0, stage: c.stage, m: c.motion, hud: c.hud, local: true }]);
+export const TEAM = [0xe8431f, 0x1c6fe0, 0x1f9a55, 0x9b3fd4];
