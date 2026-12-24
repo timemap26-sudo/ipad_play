@@ -23,6 +23,7 @@ export default class Fruit {
     this.pl = c.motions.map((m, i) => { m.touchStyle = 'both'; const C = this.duo ? [COL[i][1], COL[i][2]] : [0xffffff, 0x7ff6ff], h = {}; ['R', 'L'].forEach((k, j) => { const tip = mesh(new THREE.SphereGeometry(0.17, 16, 12), flat(C[j]), null, false); sc.add(tip); h[k] = { tip, tr: new Trail(sc, C[j], 0.17, 13, 0.95), prev: null }; }); return { i, m, h, pts: 0, cut: 0, best: 0, bomb: 0, chain: 0, chainT: 0 }; });
     this.t = 0; this.left = 60; this.nextAt = 0.5; this.last = 60; c.hud.hint('快速揮手切水果，避開黑色炸彈'); this.hud();
   }
+  get points() { return this.pl[0].pts; }
   hud() { const time = { k: '時間', v: Math.ceil(Math.max(0, this.left)), s: '秒' }, [a, b] = this.pl; this.c.hud.score(this.duo ? [{ k: SIDE[0], v: a.pts }, time, { k: SIDE[1], v: b.pts }] : [{ k: '分數', v: a.pts }, time, { k: '最高連切', v: a.best }]); }
   say(p, t, s, tone) { this.c.hud.toast(this.duo ? `${SIDE[p.i]}${t}` : t, s, tone); }
   bounds() { const c = this.c.stage.camera, h = Math.tan(c.fov * Math.PI / 360) * D; return [h * c.aspect, h]; }

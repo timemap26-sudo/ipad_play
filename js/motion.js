@@ -41,7 +41,7 @@ export class Person {
     this.raw = null;            // 畫骨架用的 2D 點
     this.events = []; this.tracked = false; this.lastSeen = -9; this.cx = null;
     this.lean = 0; this.bodyX = 0; this.crouch = 0; this.rise = 0;
-    this.armsUp = false; this.handsSeen = false; this.hipsSeen = false;
+    this.armsUp = false; this.handsSeen = false; this.hipsSeen = false; this.legsSeen = false; this._leg = { L: { t: 0, cool: 0, set: true }, R: { t: 0, cool: 0, set: true } };
     this.scale = 0; this.base = null; this._lastT = 0; this._f = {};
     this._pf = Array.from({ length: 99 }, () => new OneEuro(1.6, 6));
     this.ptr = { x: i ? 0.5 : 0.62, y: 0.55, down: false, jumped: false };
@@ -94,6 +94,8 @@ export class Person {
       this._ingest(h, h === this.R ? 'R' : 'L', (x - sx) / S, (y - sy) / S, ext, 1 - (lm[wr].x + lm[ix].x) / 2, (lm[wr].y + lm[ix].y) / 2, dt, now);
     }
     this.armsUp = this.R.y > 0.55 && this.L.y > 0.55;
+    this.legsSeen = this.hipsSeen && vis(25) > 0.5 && vis(26) > 0.5 && (lm[25].y + lm[26].y) / 2 < 1;
+    if (this.legsSeen) this._kicks(k => (Y(k) - hy) / S, vis, dt, now);
   }
 
   touch(now) {
@@ -161,6 +163,16 @@ export class Person {
     if (now > h.coolPunch && y > -0.55 && ((h.extV > 1.9 * pthr && e > 0.6) || (h.speed > 2.8 * pthr && h.extV > 0.5 * pthr))) {
       this.events.push({ type: 'punch', hand: name, t: now, power: clamp((Math.max(h.speed, h.extV * 1.6) - 2) / 6, 0.1, 1), y });
       h.coolPunch = now + 0.32;
+    }
+  }
+
+  // 踢腿：一邊膝蓋明顯高過另一邊。看 0.1 秒再送出，才分得出踢中段還是上段
+  _kicks(h, vis, dt, now) {
+    const ky = { L: this._filt('kL', h(25), dt, 4, 5), R: this._filt('kR', h(26), dt, 4, 5) };
+    for (const [n, an, o] of [['L', 27, 'R'], ['R', 28, 'L']]) {
+      const s = this._leg[n], up = ky[n] - ky[o], v = (ky[n] - (s.y ?? ky[n])) / dt, foot = vis(an) > 0.3 ? h(an) : -9; s.y = ky[n]; if (up < 0.14) s.set = true;
+      if (s.t) { s.v = Math.max(s.v, v); s.hi = Math.max(s.hi, foot, ky[n] - 0.25); if (now - s.t > 0.1) { this.events.push({ type: 'kick', leg: n, t: s.t, power: clamp(s.v * this.sensitivity / 7, 0.1, 1), high: s.hi > -0.4 }); s.t = 0; s.cool = now + 0.5; } }
+      else if (s.set && now > s.cool && up > 0.26 / this.sensitivity) { s.t = now; s.v = v; s.hi = Math.max(foot, ky[n] - 0.25); s.set = false; }
     }
   }
 
