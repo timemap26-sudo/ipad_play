@@ -52,6 +52,7 @@ export default class Boxing {
     this.fx = new Particles(sc, 160, 0.045); this.imp = new Impact(sc); this.t = 0; this.left = 90; this.hp = 100; this.ohp = this.lv.hp; this.state = 'guard'; this.t0 = 0; this.dur = 1.6; this.side = 1; this.recoil = 0; this.recS = 1; this.camx = 0; this.camy = 1.55;
     this.stats = { hit: 0, dodge: 0, combo: 0, best: 0, dealt: 0 }; c.sfx.bell(); c.hud.hint('綠圈出現就出拳，紅拳來了往另一邊閃'); this.hud();
   }
+  get pair() { return [this.hp, this.ohp / this.lv.hp * 100].map(v => Math.max(0, Math.ceil(v))); }
   hud() { const h = this.c.hud; h.score([{ k: '你', v: Math.max(0, Math.ceil(this.hp)), bar: this.hp / 100 }, { k: '時間', v: Math.ceil(this.left) }, { k: '對手', v: Math.max(0, Math.ceil(this.ohp / this.lv.hp * 100)), bar: this.ohp / this.lv.hp }]); }
   go(st, dur) { this.state = st; this.t0 = this.t; this.dur = dur; }
   land(e) {
@@ -120,6 +121,7 @@ export class Versus {
     const on = this.on = c.online; this.mine = p => !on || p.i === on.me; on?.on('act', (d, f) => { const p = this.pl[f]; if (p && this.state === 'fight') this.jab(p, d.h === 'L' ? 'L' : 'R', clamp(+d.w || 0, 0, 1), !!d.k); }); on?.on('res', (d, f) => { const o = this.pl[f]; if (o && ['miss', 'block', 'hit'].includes(d.r)) { o.hp = clamp(+d.hp || 0, 0, 100); this.outcome(this.pl[1 - f], d.r, +d.d || 0, !!d.b, d.h === 'L' ? 'L' : 'R', clamp(+d.w || 0, 0, 1)); } });
     this.t = 0; this.left = 60; this.state = 'fight'; c.sfx.bell(); this.pl.forEach(p => p.hud.hint('出拳進攻，看到紅拳就側身或護臉')); this.hud();
   }
+  get pair() { const k = this.on?.me ?? 0, v = p => Math.max(0, Math.ceil(p.hp)); return [v(this.pl[k]), v(this.pl[1 - k])]; }
   hud() { this.pl.forEach((p, i) => { const o = this.pl[1 - i]; p.hud.score([{ k: '你', v: Math.max(0, Math.ceil(p.hp)), bar: p.hp / 100, bar2: p.st }, { k: '時間', v: Math.max(0, Math.ceil(this.left)) }, { k: '對手', v: Math.max(0, Math.ceil(o.hp)), bar: o.hp / 100 }]); p.hud.lead(p.hp > o.hp); }); }
   guard(p) { const m = p.m; return m.mode === 'touch' ? p.idle > 0.4 : m.R.y > -0.25 && m.L.y > -0.25 && Math.abs(m.R.x) < 0.62 && Math.abs(m.L.x) < 0.62; }
   throw(p, e) {

@@ -53,17 +53,19 @@ export class Race {
   constructor(c, K) {
     this.c = c; this.K = K; const S = seats(c), sc = this.sc = S.find(s => s.local).stage.scene; for (const s of S) s.stage.scene = sc; this.me = S.filter(s => s.local); const T = this.T = new Track(K.track), st = this.me[0].stage;
     st.sky(...K.sky); st.light(K.light); this.place = world(sc, T, K, S.length > 1); this.laps = K.laps; this.assist = [0.78, 1.02, 9][c.level];
-    const n = S.length === 1 ? 5 : c.online ? 0 : 3, cols = [0xf0a01f, 0x1f9a55, 0x9b3fd4, 0xf2f4fa, 0x20b8c8]; this.all = S.map((s, i) => ({ ...s, color: TEAM[i], slot: S.length === 1 ? 5 : n + i }));
-    for (let i = 0; i < n; i++) this.all.push({ ai: 1, color: cols[i], slot: i, skill: [0.8, 0.9, 0.985][c.level] + (n - i) * 0.012 - 0.03, line: rand(-1.6, 1.6) });
+    const n = c.bots ?? (S.length === 1 ? 5 : c.online ? 0 : 3), H = S.length, even = c.bots === H, sim = !c.online || !c.online.me, cols = [0xf0a01f, 0x1f9a55, 0x9b3fd4, 0xf2f4fa, 0x20b8c8]; this.all = S.map((s, i) => ({ ...s, color: c.colors?.[i] ?? TEAM[i], slot: even ? i * 2 + 1 : c.bots !== undefined ? i : H === 1 ? 5 : n + i }));
+    for (let i = 0; i < n; i++) this.all.push({ bot: 1, ai: sim, color: c.colors?.[H + i] ?? cols[i], slot: even ? i * 2 : c.bots !== undefined ? H + i : i, skill: [0.8, 0.9, 0.985][c.level] + (n - i) * 0.012 - 0.03, line: rand(-1.6, 1.6) });
     for (const p of this.all) { Object.assign(p, K.car(p), { s: -7 - p.slot * 7, x: p.slot % 2 ? 2.8 : -2.8, v: 0, steer: 0, yaw: 0, off: 0, top: 0, pass: 0, slip: 0, hit: 0, lap: 0, lapT: 0, bestLap: 0, time: 0, launch: 0, pos: V(0, 0, 0) }); sc.add(p.body); }
     this.me = this.all.filter(p => p.local);
     this.fx = new Particles(sc, 260, 0.16); this.t = 0; this.state = 'grid'; this.go = 4.6 + c.rng() * 1.2; this.lights = 0; this.snd = this.me.length ? engine(K.sound) : null;
     const lg = this.lamp = new THREE.Group(); this.bulbs = Array.from({ length: 5 }, (_, i) => { const b = mesh(new THREE.SphereGeometry(0.42, 18, 12), flat(0x3a1016), [(i - 2) * 1.25, 0, 0.35], false); lg.add(b); return b; }); lg.add(box(6.8, 1.35, 0.5, 0x14162b, [0, 0, 0], false)); lg.position.copy(T.at(3, 0)).setY(5.1); lg.rotation.y = T.yaw(3); sc.add(lg);
     for (const p of this.me) { p.m.touchStyle = 'both'; p.stage.setFov(K.fov || 58); p.hud.hint(p.m.mode === 'touch' ? '手指左右移動轉彎，移到最下面煞車' : K.hint); }
-    c.online?.on('st', (d, f) => { const p = this.all[f]; if (!p || !Array.isArray(d) || d.length < 5 || !d.every(Number.isFinite)) return; Object.assign(p, { ns: d[0] + d[2] * c.online.rtt() / 2, nx: d[1], v: d[2], steer: d[3] }); if (d[4] && !p.time) p.time = d[4]; });
+    const far = (p, d, f) => { if (!p || p.ai || p.local || !Array.isArray(d) || d.length < 5 || !d.every(Number.isFinite)) return; Object.assign(p, { ns: d[0] + d[2] * c.online.rtt(f) / 2, nx: d[1], v: d[2], steer: d[3] }); if (d[4] && !p.time) p.time = d[4]; };
+    c.online?.on('st', (d, f) => far(S[f] && this.all[f], d, f)); c.online?.on('ai', (d, f) => { if (f === 0 && Array.isArray(d)) d.forEach((q, i) => far(this.all[H + i], q, f)); }); // 電腦車由房主計算
     this.hud(); this.all.forEach(p => this.draw(p, 0)); this.me.forEach(p => this.cam(p, 1));
   }
   get points() { return this.all[0].s; }
+  times() { return this.all.map(p => p.time || Math.max(0, this.t - this.go) + (this.T.len * this.laps - p.s) / Math.max(20, p.v)); }
   rank(p) { return 1 + this.all.filter(o => o !== p && (o.time ? !p.time || o.time < p.time : !p.time && o.s > p.s)).length; }
   hud() { for (const p of this.me) { const r = this.rank(p), h = [r, Math.min(this.laps, p.lap + 1), Math.round(p.v * this.K.kmh)]; if (h.join() === p.hk) continue; p.hk = h.join(); p.hud.score([{ k: '名次', v: h[0], s: `/${this.all.length}` }, { k: '圈數', v: h[1], s: `/${this.laps}` }, { k: '時速', v: h[2], s: 'km/h' }]); p.hud.progress(clamp(p.s / (this.T.len * this.laps), 0, 1)); } }
   update(dt) {
@@ -76,14 +78,14 @@ export class Race {
     if (this.state !== 'grid') { for (const p of this.all) this.drive(p, dt, t); this.bump(dt); }
     this.all.forEach(p => this.draw(p, dt)); this.me.forEach(p => this.cam(p, dt)); if (t > this.go + 4) this.lamp.visible = false; else if (this.state === 'race') this.lamp.position.y += dt * 3;
     const p0 = this.me[0], v = Math.max(...this.me.map(p => p.v)) / K.vmax; this.snd?.set(this.state === 'grid' ? 0.12 + this.lights * 0.03 : (v * 4.2) % 1 * 0.35 + v * 0.65, this.state === 'end' ? 0 : 1);
-    this.hud(); this.fx.update(dt); this.place.update(dt, t); const on = this.c.online; if (on && t > (this.tx || 0)) { this.tx = t + 0.07; on.send('st', [p0.s, p0.x, p0.v, p0.steer, p0.time].map(v => Math.round(v * 1000) / 1000)); }
+    this.hud(); this.fx.update(dt); this.place.update(dt, t); const on = this.c.online; if (on && t > (this.tx || 0)) { this.tx = t + 0.07; const pack = p => [p.s, p.x, p.v, p.steer, p.time].map(v => Math.round(v * 1000) / 1000), ai = this.all.filter(p => p.ai); on.send('st', pack(p0)); if (ai.length) on.send('ai', ai.map(pack)); }
     if (this.me.every(p => p.time) && !this.at) this.at = t + 2.8; if (this.at && t > this.at && this.state !== 'end') { this.state = 'end'; this.snd?.stop(); this.snd = null; this.finish(); }
   }
   // 彎道會把車往外推，速度越快推得越多，所以要往彎內轉、太快要減速
   drive(p, dt, t) {
     const K = this.K, T = this.T, k = T.curve(p.s + p.v * 0.12), ahead = Math.max(Math.abs(T.curve(p.s + p.v * 0.5)), Math.abs(T.curve(p.s + p.v * 0.9)), Math.abs(k)), A = K.grip, C = K.push, safe = lim => Math.sqrt(A * lim / (ahead * C + 1e-6)); let vmax = K.vmax, brake = false;
     if (!p.ai && !p.local) { if (p.ns !== undefined) { p.ns += p.v * dt; p.s += (p.ns - p.s) * (1 - Math.exp(-9 * dt)); p.x += (p.nx - p.x) * (1 - Math.exp(-9 * dt)); } this.count(p, t, true); return; }
-    if (p.ai) { vmax = Math.min(K.vmax * p.skill, safe(0.86 * p.skill)); const lead = this.me.reduce((a, q) => Math.max(a, q.s), -1e9); if (lead > -1e8) vmax *= clamp(1 + (lead - p.s) * 0.0007, 0.9, 1.07); const want = clamp(Math.sign(k) * Math.min(1, Math.abs(k) * 90) * 3.8 + p.line, -5, 5), dx = clamp((want - p.x) * 0.9 + (p.dodge || 0), -5, 5); p.x += dx * dt; p.steer = damp(p.steer, clamp(k * 55 + dx * 0.06, -1, 1), 6, dt); if (p.time) vmax *= 0.5; }
+    if (p.ai) { vmax = Math.min(K.vmax * p.skill, safe(0.86 * p.skill)); const lead = this.all.reduce((a, q) => (q.bot ? a : Math.max(a, q.s)), -1e9); if (lead > -1e8) vmax *= clamp(1 + (lead - p.s) * 0.0007, 0.9, 1.07); const want = clamp(Math.sign(k) * Math.min(1, Math.abs(k) * 90) * 3.8 + p.line, -5, 5), dx = clamp((want - p.x) * 0.9 + (p.dodge || 0), -5, 5); p.x += dx * dt; p.steer = damp(p.steer, clamp(k * 55 + dx * 0.06, -1, 1), 6, dt); if (p.time) vmax *= 0.5; }
     else {
       const i = p.time ? { steer: clamp(k * 60 - p.x * 0.1, -1, 1), brake: false, tuck: 0 } : K.input(p); p.steer = damp(p.steer, i.steer, 9, dt); brake = i.brake && this.c.level > 0; p.brake = brake; vmax *= 1 + (i.tuck || 0) * 0.05 + p.slip * 0.07; if (p.time) vmax *= 0.5; if (this.assist < 5) vmax = Math.min(vmax, Math.max(24, safe(this.assist)));
       p.x += (p.steer * A * Math.min(1, p.v / 22) - k * p.v * p.v * C) * dt; const out = Math.abs(p.x) - HW; if (out > 0) { vmax = Math.min(vmax, K.vmax * (out > 1.2 ? 0.45 : 0.72)); if (p.v > 14 && Math.random() < dt * 30) this.fx.burst(p.pos.clone().setY(0.15), 3, K.run[2], 2.5, { up: 2, life: 0.6 }); if (p.local && !p.offT) { p.offT = t; p.offs = (p.offs || 0) + 1; } if (p.v > 20) p.stage.shake = Math.max(p.stage.shake, 0.18); } else p.offT = 0;
@@ -114,7 +116,7 @@ export class Race {
   pause() { this.snd?.set(0, 0); }
   dispose() { this.snd?.stop(); this.snd = null; }
   finish() {
-    const row = p => [['總時間', `${p.time.toFixed(2)} 秒`], ['最快單圈', `${p.bestLap.toFixed(2)} 秒`], ['最高時速', `${Math.round(p.top * this.K.kmh)} km/h`], ['超車', `${p.pass} 次`]], hu = this.all.filter(p => !p.ai), [a, b] = hu, p = this.me[0];
+    const row = p => [['總時間', `${p.time.toFixed(2)} 秒`], ['最快單圈', `${p.bestLap.toFixed(2)} 秒`], ['最高時速', `${Math.round(p.top * this.K.kmh)} km/h`], ['超車', `${p.pass} 次`]], hu = this.all.filter(p => !p.bot), [a, b] = hu, p = this.me[0];
     if (this.c.online) this.c.finish({ rank: -p.time, score: 0, show: `${p.time.toFixed(2)} 秒`, stats: row(p) });
     else if (b) this.c.finish({ win: a.time < b.time ? 0 : 1, duo: hu.map(q => ({ score: 0, show: `${q.time.toFixed(2)} 秒`, stats: row(q) })) });
     else { const r = this.rank(a); this.c.finish({ win: r <= 3, title: r === 1 ? '拿下冠軍' : r <= 3 ? `站上頒獎台，第 ${r} 名` : `第 ${r} 名完賽`, score: Math.max(100, Math.round((7 - r) * 400 + (this.K.par - a.time) * 25 + a.pass * 60)), stats: row(a) }); }

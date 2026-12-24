@@ -33,10 +33,10 @@ import { newPose, makePose } from '../pose.js';
 const refPose = () => makePose(newPose(), { hr: [0.25, 0.05, -0.3], hl: [-0.25, 0.05, -0.3], crouch: 0.1 });
 
 export const K = {
-  goal: 7, turns: 2, base: 2.15, reach: 0.32, behind: 0.42, first: true, fov: 46, ring: 0.1, r: R, rest: 0.72, kill: '殺球', kmh: [22, 45], dust: 0.014, pop: 0.32, trail: [0xffe9b0, 0.018],
+  goal: 7, turns: 2, turn: true, lane: 0.42, gap: 0.8, base: 2.15, reach: 0.32, behind: 0.42, first: true, fov: 46, ring: 0.1, r: R, rest: 0.72, kill: '殺球', kmh: [22, 45], dust: 0.014, pop: 0.32, trail: [0xffe9b0, 0.018],
   build: hall, ball: () => mesh(new THREE.SphereGeometry(R, 20, 14), shiny(0xffffff, 0.4, { emissive: 0x8a7a50 })), tool: i => paddle(i ? 0x2f8bff : 0xe8301f),
-  avatar: i => new Avatar({ shirt: i ? 0x1c6fe0 : 0xe8431f, pants: 0x1a2140, shorts: true, hair: i ? 0x5b3a1e : 0x2b1d16, long: !!i, trim: 0xffffff, number: { text: `${i + 1}`, color: '#fff' } }),
-  cam: (p, cam) => { cam.position.set(p.cx * 0.6, 1.62, p.d * 3.15); cam.lookAt(p.cx * 0.35, 0.86, -p.d * 0.5); },
+  avatar: (i, k = 0) => new Avatar({ shirt: i ? 0x1c6fe0 : 0xe8431f, pants: 0x1a2140, shorts: true, hair: [0x2b1d16, 0x5b3a1e, 0x7a4a22, 0x1a1210][i + k * 2], long: !!i !== !!k, trim: k ? 0xffd21f : 0xffffff, number: { text: `${i + 1 + k * 2}`, color: '#fff' } }),
+  cam: (p, cam, n) => { cam.position.set(p.cx * n.eye, 1.62, p.d * 3.15); cam.lookAt(p.cx * n.eye * 0.58, 0.86, -p.d * 0.5); },
   floor: b => (Math.abs(b.x) < W && Math.abs(b.z) < L ? TOP : 0),
   held: (p, t) => V(p.x * 0.4 - p.side * p.d * 0.12, 1.02 + Math.abs(Math.sin(t * 4)) * 0.07, p.d * 1.6),
   serve(n, p, e) {

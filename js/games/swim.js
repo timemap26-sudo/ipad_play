@@ -16,24 +16,24 @@ const AI = [[1.18, 1.34], [1.42, 1.62], [1.66, 1.86]];
 function waves(n, fn) { return paint(n, n, g => { const d = g.createImageData(n, n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const c = fn(x / n * PI * 2, y / n * PI * 2), i = (y * n + x) * 4; d.data[i] = c[0]; d.data[i + 1] = c[1]; d.data[i + 2] = c[2]; d.data[i + 3] = c[3] ?? 255; } g.putImageData(d, 0, 0); }, [1, 1]); }
 const height = (x, y) => Math.sin(x * 2 + Math.sin(y * 3) * 0.9) + Math.sin(y * 3 - Math.sin(x * 2) * 1.2) * 0.8 + Math.sin(x * 5 + y * 4) * 0.35 + Math.sin(y * 7 - x * 3) * 0.25;
 
-function pool(st, sc, duo) {
+function pool(st, sc, N) {
   st.sky('#1f86e6', '#cdeefb', 60, 200, { clouds: 24, sun: 0.12, sunY: 0.4 }); st.light({ sky: 0xffffff, ground: 0x9fd8e8, amb: 1.6, sun: 2.5, dir: [-5, 11, 4], area: 8 });
-  const W = LANE * 6, deck = new THREE.Group(), tile = paint(128, 128, g => { g.fillStyle = '#f3efe6'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#d9d2c2'; g.lineWidth = 3; g.strokeRect(0, 0, 128, 128); });
+  const W = LANE * N, mid = (N - 1) / 2, deck = new THREE.Group(), tile = paint(128, 128, g => { g.fillStyle = '#f3efe6'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#d9d2c2'; g.lineWidth = 3; g.strokeRect(0, 0, 128, 128); });
   const slab = (w, d, x, z) => { const t = tile.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(w / 1.2, d / 1.2); const o = mesh(new THREE.BoxGeometry(w, 0.5, d), mat(0xffffff, { map: t }), [x, -0.1, z], false); o.receiveShadow = true; deck.add(o); };
   slab(60, 14, 0, 7.15); slab(60, 14, 0, -LEN - 7.15); for (const s of [-1, 1]) slab(30 - W / 2, LEN + 0.6, s * (W / 2 + (30 - W / 2) / 2 + 0.15), -LEN / 2);
   sc.add(deck); for (const [w, d, x, z] of [[400, 180, 0, 95], [400, 180, 0, -LEN - 95], [180, LEN + 12, 100, -LEN / 2], [180, LEN + 12, -100, -LEN / 2]]) sc.add(ground(w, d, 0x7ac463, [x, -0.36, z])); // 草地繞著池子鋪，不能蓋住池底
   // 池底：磁磚、泳道線、光紋
   const bt = paint(128, 128, g => { g.fillStyle = '#1fa4ee'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#5cc4f8'; g.lineWidth = 4; g.strokeRect(0, 0, 128, 128); }, [W / 0.8, LEN / 0.8]); const fl = ground(W + 0.3, LEN + 0.3, 0xffffff, [0, -1.9, -LEN / 2]); fl.material = flat(0xffffff, { map: bt, toneMapped: true }); sc.add(fl);
-  for (let i = 0; i < 6; i++) { const x = (i - 2.5) * LANE; sc.add(ground(0.25, LEN - 4, 0x11479c, [x, -1.88, -LEN / 2]), ground(1, 0.25, 0x11479c, [x, -1.88, -2]), ground(1, 0.25, 0x11479c, [x, -1.88, -LEN + 2])); }
+  for (let i = 0; i < N; i++) { const x = (i - mid) * LANE; sc.add(ground(0.25, LEN - 4, 0x11479c, [x, -1.88, -LEN / 2]), ground(1, 0.25, 0x11479c, [x, -1.88, -2]), ground(1, 0.25, 0x11479c, [x, -1.88, -LEN + 2])); }
   for (const s of [-1, 1]) { sc.add(box(0.1, 2, LEN, 0x4cc6e6, [s * W / 2, -0.9, -LEN / 2], false)); sc.add(box(W, 2, 0.1, 0x4cc6e6, [0, -0.9, s > 0 ? 0.05 : -LEN - 0.05], false)); }
   const ct = waves(256, (x, y) => { const h = Math.abs(height(x, y)) / 2.2, k = Math.max(0, 1 - h * 2.6) ** 2 * 255; return [k, k, k]; }); ct.wrapS = ct.wrapT = THREE.RepeatWrapping; ct.repeat.set(W / 5, LEN / 5);
   const caus = new THREE.Mesh(new THREE.PlaneGeometry(W, LEN), flat(0x9fdcff, { map: ct, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false })); caus.rotation.x = -PI / 2; caus.position.set(0, -1.86, -LEN / 2); sc.add(caus);
   const nt = waves(256, (x, y) => { const e = 0.03, a = (height(x + e, y) - height(x - e, y)) / e * 0.09, b = (height(x, y + e) - height(x, y - e)) / e * 0.09, l = Math.hypot(a, b, 1); return [(-a / l * 0.5 + 0.5) * 255, (-b / l * 0.5 + 0.5) * 255, (1 / l * 0.5 + 0.5) * 255]; }); nt.colorSpace = THREE.NoColorSpace; nt.wrapS = nt.wrapT = THREE.RepeatWrapping; nt.repeat.set(W / 4, LEN / 4);
   const water = new THREE.Mesh(new THREE.PlaneGeometry(W, LEN), shiny(0x0a86f0, 0.12, { transparent: true, opacity: 0.4, normalMap: nt, normalScale: new THREE.Vector2(0.55, 0.55), envMapIntensity: 0.9, depthWrite: false })); water.rotation.x = -PI / 2; water.position.set(0, 0, -LEN / 2); sc.add(water);
   // 水道繩
-  const n = 84, rope = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.075, 0.075, 0.25, 10).rotateX(PI / 2), shiny(0xffffff, 0.35), n * 5), M = new THREE.Matrix4(), c = new THREE.Color(); for (let l = 0; l < 5; l++) for (let i = 0; i < n; i++) { const k = l * n + i, z = -(i + 0.5) / n * LEN; rope.setMatrixAt(k, M.makeTranslation((l - 2) * LANE, 0.02, z)); rope.setColorAt(k, c.set(-z < 4 || -z > LEN - 4 ? 0xe8301f : (i >> 2) % 2 ? 0xffffff : [0x1f9a55, 0x1c6fe0, 0xffd21f, 0x1c6fe0, 0x1f9a55][l])); } sc.add(rope);
+  const n = 84, rope = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.075, 0.075, 0.25, 10).rotateX(PI / 2), shiny(0xffffff, 0.35), n * (N - 1)), M = new THREE.Matrix4(), c = new THREE.Color(); for (let l = 0; l < N - 1; l++) for (let i = 0; i < n; i++) { const k = l * n + i, z = -(i + 0.5) / n * LEN; rope.setMatrixAt(k, M.makeTranslation((l - mid + 0.5) * LANE, 0.02, z)); rope.setColorAt(k, c.set(-z < 4 || -z > LEN - 4 ? 0xe8301f : (i >> 2) % 2 ? 0xffffff : [0xffd21f, 0x1c6fe0, 0x1f9a55][Math.floor(Math.abs(l - mid + 0.5))])); } sc.add(rope);
   // 出發台、仰泳旗
-  const kit = new THREE.Group(); for (let i = 0; i < 6; i++) for (const [z, r] of [[0.55, 0], [-LEN - 0.55, PI]]) { const g = new THREE.Group(), s = box(0.62, 0.1, 0.72, 0x1c6fe0, [0, 0.72, 0]); s.rotation.x = -0.12; g.add(box(0.5, 0.6, 0.5, 0xffffff, [0, 0.42, 0.08]), s); const k = sign(`${i + 1}`, 0.4, 0.4, { fg: '#1c6fe0' }); k.position.set(0, 0.42, 0.335); g.add(k); g.position.set((i - 2.5) * LANE, 0.05, z); g.rotation.y = r; kit.add(g); }
+  const kit = new THREE.Group(); for (let i = 0; i < N; i++) for (const [z, r] of [[0.55, 0], [-LEN - 0.55, PI]]) { const g = new THREE.Group(), s = box(0.62, 0.1, 0.72, 0x1c6fe0, [0, 0.72, 0]); s.rotation.x = -0.12; g.add(box(0.5, 0.6, 0.5, 0xffffff, [0, 0.42, 0.08]), s); const k = sign(`${i + 1}`, 0.4, 0.4, { fg: '#1c6fe0' }); k.position.set(0, 0.42, 0.335); g.add(k); g.position.set((i - mid) * LANE, 0.05, z); g.rotation.y = r; kit.add(g); }
   for (const z of [-5, -LEN + 5]) { for (const s of [-1, 1]) kit.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.6, 10), shiny(0xffffff, 0.3), [s * (W / 2 + 0.5), 1.9, z])); for (let i = 0; i < 40; i++) { const f = new THREE.Mesh(new THREE.CircleGeometry(0.17, 3, -PI / 2), flat(pick([0xff5a36, 0xffd21f, 0x1c6fe0, 0xffffff]), { side: THREE.DoubleSide })); f.position.set((i / 39 - 0.5) * (W + 1), 3.6 - Math.sin(i / 39 * PI) * 0.18, z); kit.add(f); } }
   // 救生椅、傘、樹
   for (const s of [-1, 1]) { const x = s * (W / 2 + 2); for (const dz of [-0.4, 0.4]) kit.add(box(0.08, 1.9, 0.08, 0xffffff, [x, 1, -LEN / 2 + dz])); kit.add(box(0.7, 0.08, 0.9, 0xe8301f, [x, 1.9, -LEN / 2]), box(0.08, 0.8, 0.9, 0xe8301f, [x + s * 0.35, 2.3, -LEN / 2])); const u = mesh(new THREE.ConeGeometry(1, 0.42, 8), mat(0xffd21f, { flatShading: true }), [x, 3.4, -LEN / 2]); kit.add(u, box(0.05, 1.4, 0.05, 0xffffff, [x + s * 0.4, 2.8, -LEN / 2])); }
@@ -63,16 +63,18 @@ class Stroke {
 
 class Swim {
   constructor(c) {
-    this.c = c; const S = seats(c), sc = this.sc = S.find(s => s.local).stage.scene; for (const s of S) s.stage.scene = sc; this.me = S.filter(s => s.local); this.place = pool(this.me[0].stage, sc, S.length > 1);
-    const lanes = S.length === 1 ? [2] : [2, 3, 1, 4], free = [3, 1, 4, 0, 5]; this.all = S.map((s, i) => this.add({ ...s, lane: lanes[i], color: TEAM[i] }));
-    if (!c.online) { const n = S.length > 1 ? 2 : 3, used = this.all.map(a => a.lane), [lo, hi] = AI[c.level]; free.filter(l => !used.includes(l)).slice(0, n).forEach((l, k) => this.all.push(this.add({ ai: 1, lane: l, color: [0x1f9a55, 0xf0a01f, 0x9b3fd4][k], base: lo + (hi - lo) * (k + 0.5) / n + rand(-0.04, 0.04) }))); }
+    this.c = c; const S = seats(c), sc = this.sc = S.find(s => s.local).stage.scene; for (const s of S) s.stage.scene = sc; this.me = S.filter(s => s.local); const H = S.length, bots = c.bots ?? 0, N = this.N = H + bots > 6 ? 8 : 6, sim = !c.online || !c.online.me; this.place = pool(this.me[0].stage, sc, N);
+    const wide = [0, 1, 2, 3, 4, 5, 6, 7].slice(0, N).sort((a, b) => Math.abs(a - N / 2 + 0.6) - Math.abs(b - N / 2 + 0.6)), lanes = c.bots === H ? S.map((_, i) => wide[i * 2]) : S.length === 1 ? [2] : [2, 3, 1, 4], free = [3, 1, 4, 0, 5]; this.all = S.map((s, i) => this.add({ ...s, lane: lanes[i], color: c.colors?.[i] ?? TEAM[i] }));
+    const [lo, hi] = AI[c.level]; if (c.bots !== undefined) for (let k = 0; k < bots; k++) this.all.push(this.add({ bot: 1, ai: sim, lane: bots === H ? wide[k * 2 + 1] : wide[H + k], color: c.colors[H + k], base: lo + (hi - lo) * (k + 0.5) / bots + rand(-0.04, 0.04) }));
+    else if (!c.online) { const n = S.length > 1 ? 2 : 3, used = this.all.map(a => a.lane); free.filter(l => !used.includes(l)).slice(0, n).forEach((l, k) => this.all.push(this.add({ bot: 1, ai: 1, lane: l, color: [0x1f9a55, 0xf0a01f, 0x9b3fd4][k], base: lo + (hi - lo) * (k + 0.5) / n + rand(-0.04, 0.04) }))); }
     this.me = this.all.filter(p => p.local); this.fx = new Particles(sc, 420, 0.05); this.t = 0; this.state = 'mark'; this.at = 2.2; this.go = 3.4 + c.rng() * 1.3; this.done = 0;
     for (const p of this.me) { p.m.touchStyle = 'both'; p.stage.setFov(50); p.hud.hint('準備出發，聽到長音就揮手跳水'); }
-    c.online?.on('st', (d, f) => { const p = this.all[f]; if (!p || !Array.isArray(d) || !d.every(Number.isFinite)) return; p.nd = d[0]; p.v = d[1]; p.want = Math.max(p.want, d[2]); p.sent = this.t; if (d[3] && !p.time) p.time = d[3]; if (!p.start && d[0] > 0) this.dive(p, 3); });
+    const far = (p, d) => { if (!p || p.ai || p.local || !Array.isArray(d) || !d.every(Number.isFinite)) return; p.nd = d[0]; p.v = d[1]; p.want = Math.max(p.want, d[2]); p.sent = this.t; if (d[3] && !p.time) p.time = d[3]; if (!p.start && d[0] > 0) this.dive(p, 3); }; c.online?.on('st', (d, f) => far(S[f] && this.all[f], d)); c.online?.on('ai', (d, f) => { if (f === 0 && Array.isArray(d)) d.forEach((q, i) => far(this.all[H + i], q)); }); // 電腦選手由房主計算
     this.hud(true); this.all.forEach(p => this.move(p, 0)); this.me.forEach(p => this.cam(p, 1));
   }
-  add(p) { const s = swimmer(p.i ?? 3, p.color); this.sc.add(s.W); return Object.assign(p, s, { x: (p.lane - 2.5) * LANE, d: 0, v: 0, phase: 0, want: 0, leg: 0, head: 0, dip: 0, start: 0, time: 0, streak: 0, best: 0, count: 0, th: 0, y: 0, key: p.local && new Stroke(p.m), splash: 0 }); }
+  add(p) { const s = swimmer(p.i ?? 3, p.color); this.sc.add(s.W); return Object.assign(p, s, { x: (p.lane - (this.N - 1) / 2) * LANE, d: 0, v: 0, phase: 0, want: 0, leg: 0, head: 0, dip: 0, start: 0, time: 0, streak: 0, best: 0, count: 0, th: 0, y: 0, key: p.local && new Stroke(p.m), splash: 0 }); }
   get points() { return this.all[0].d; }
+  times() { return this.all.map(p => p.time || Math.max(0, this.t - this.go) + (TOTAL - p.d) / Math.max(1, p.v)); }
   rank(p) { return 1 + this.all.filter(o => o !== p && (o.time ? !p.time || o.time < p.time : !p.time && o.d > p.d)).length; }
   hud(force) { for (const p of this.me) { const T = p.time || Math.max(0, this.t - this.go); const k = `${this.rank(p)}|${Math.ceil(TOTAL - p.d)}|${T.toFixed(1)}`; if (k === p.hk && !force) continue; p.hk = k; p.hud.score([{ k: '名次', v: this.rank(p), s: `/${this.all.length}` }, { k: '剩下', v: Math.max(0, Math.ceil(TOTAL - p.d)), s: '公尺' }, { k: '時間', v: T.toFixed(1), s: '秒' }]); p.hud.progress(p.d / TOTAL); } }
   dive(p, v) { p.start = this.t; p.v = v; p.dip = 1; this.c.sfx.whoosh(); }
@@ -86,7 +88,7 @@ class Swim {
     if (this.state === 'race' || this.state === 'end') for (const p of this.all) this.swim(p, dt, t);
     else this.all.forEach(p => this.move(p, dt));
     this.hud(); this.fx.update(dt); this.place.update(dt, t); this.me.forEach(p => this.cam(p, dt));
-    const on = this.c.online; if (on && t > (this.tx || 0)) { this.tx = t + 0.08; const p = this.me[0]; on.send('st', [p.d, p.v, p.want, p.time].map(v => Math.round(v * 1000) / 1000)); }
+    const on = this.c.online; if (on && t > (this.tx || 0)) { this.tx = t + 0.08; const pack = p => [p.d, p.v, p.want, p.time].map(v => Math.round(v * 1000) / 1000), ai = this.all.filter(p => p.ai); on.send('st', pack(this.me[0])); if (ai.length) on.send('ai', ai.map(pack)); }
     const fin = this.me.every(p => p.time); if (fin && !this.at2) this.at2 = t + 2.4; if (this.at2 && t > this.at2 && this.state !== 'end') { this.state = 'end'; this.finish(); }
   }
   swim(p, dt, t) {
@@ -138,7 +140,7 @@ class Swim {
     const back = 4.3 + p.zoom * 1.1; cam.position.set(p.x + 1.15 * Math.cos(h) - dx * back, 2.35 + p.zoom * 0.5, p.cz - dz * back); cam.lookAt(p.x + dx * 2.8, 0.15 + p.zoom * 0.9, p.cz + dz * 2.8);
   }
   finish() {
-    const row = p => [['時間', `${p.time.toFixed(2)} 秒`], ['划水', `${p.count} 下`], ['最長節奏', `${p.best} 下`], ['漂亮轉身', `${p.turns || 0}/3`]], duo = this.all.filter(p => !p.ai), [a, b] = duo;
+    const row = p => [['時間', `${p.time.toFixed(2)} 秒`], ['划水', `${p.count} 下`], ['最長節奏', `${p.best} 下`], ['漂亮轉身', `${p.turns || 0}/3`]], duo = this.all.filter(p => !p.bot), [a, b] = duo;
     if (this.c.online) { const p = this.me[0]; this.c.finish({ rank: -p.time, score: 0, show: `${p.time.toFixed(2)} 秒`, stats: row(p) }); }
     else if (b) this.c.finish({ win: a.time === b.time ? -1 : a.time < b.time ? 0 : 1, duo: duo.map(p => ({ score: 0, show: `${p.time.toFixed(2)} 秒`, stats: row(p) })) });
     else { const r = this.rank(a); this.c.finish({ win: r === 1, title: r === 1 ? '游出第一名' : `第 ${r} 名`, score: Math.max(50, Math.round((120 - a.time) * 40 + a.best * 15 + (a.turns || 0) * 100 + (r === 1 ? 500 : 0))), stats: row(a) }); }

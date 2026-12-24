@@ -31,6 +31,7 @@ class Taekwondo {
     this.fx = new Particles(sc, 200, 0.045); this.imp = new Impact(sc); this.t = 0; this.left = TIME; this.state = 'fight'; const b = this.pl[1]; b.think = 1.4; const on = this.on = c.online; on?.on('act', (d, f) => { const p = this.pl[f]; if (p && !p.local && (d.k === 'kick' || d.k === 'punch')) this.start(p, d.k, d.h ? 1 : 0, d.l === 'L' ? 'L' : 'R', +d.w || 0, !!d.s); }); on?.on('res', (d, f) => { const a = this.pl[1 - f]; if (a) this.outcome(a, d.r, clamp(d.p | 0, 0, 5), !!d.h, !!d.s); });
     c.sfx.bell(); this.me.forEach(p => { p.hud.toast('開始', '', 'good'); p.hud.hint(p.m.mode === 'touch' ? '點畫面上方踢頭、下方踢身體，左右滑動閃避' : p.m.legsSeen ? '抬腳就踢，踢高得分多；側身閃過再反擊' : '退後一點讓膝蓋入鏡，才能踢腿'); }); this.hud();
   }
+  get pair() { const k = this.on?.me ?? 0; return [this.pl[k].pts, this.pl[1 - k].pts]; }
   hud() { this.me.forEach(p => { const o = this.pl[1 - p.i]; p.hud.score([{ k: '你', v: p.pts, bar2: p.st }, { k: '時間', v: Math.max(0, Math.ceil(this.left)) }, { k: '對手', v: o.pts }]); if (this.duo) p.hud.lead(p.pts > o.pts); }); }
   // 護住哪裡：手舉高護頭，手在身前護身體
   cover(p) { if (p.bot) return p.guard; const m = p.m; if (m.mode === 'touch') return m.ptr.y < 0.4 ? 'head' : 'body'; const y = (m.R.y + m.L.y) / 2, near = Math.abs(m.R.x) < 0.75 && Math.abs(m.L.x) < 0.75; return !near ? 'none' : y > 0 ? 'head' : y > -0.62 ? 'body' : 'none'; }

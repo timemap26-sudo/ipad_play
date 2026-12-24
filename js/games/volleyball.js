@@ -36,20 +36,23 @@ function beach(st, sc, duo) {
 
 const kit = [[0xe8431f, 0xffd21f], [0x1c6fe0, 0xffffff]];
 export const K = {
-  goal: 7, both: true, base: 5, serveZ: 7.6, reach: 0.02, behind: 0.42, fov: 44, ring: 0.3, r: R, rest: 0.25, kill: '扣球', kmh: [30, 60], pop: 1.1, dust: 0.05, trail: [0xffffff, 0.09], leap: 0.62, serveHint: '高舉手往前揮，發球', miss: '沒接到',
+  goal: 7, both: true, lane: 1.7, gap: 1.5, base: 5, serveZ: 7.6, reach: 0.02, behind: 0.42, fov: 44, ring: 0.3, r: R, rest: 0.25, kill: '扣球', kmh: [30, 60], pop: 1.1, dust: 0.05, trail: [0xffffff, 0.09], leap: 0.62, serveHint: '高舉手往前揮，發球', miss: '沒接到',
   build: beach, ball: () => mesh(new THREE.SphereGeometry(R, 26, 18), shiny(0xffffff, 0.5, { map: ballTex(), emissive: 0x222222 })),
-  avatar: i => new Avatar({ shirt: kit[i][0], pants: i ? 0x14346e : 0x1a2140, shorts: true, trim: kit[i][1], shoes: 0xe8b98c, socks: 0xf0b98d, hair: i ? 0x5b3a1e : 0x2b1d16, long: !!i, number: { text: `${i + 1}`, color: '#fff' } }),
+  avatar: (i, k = 0) => new Avatar({ shirt: kit[i][0], pants: i ? 0x14346e : 0x1a2140, shorts: true, trim: kit[i][1], shoes: 0xe8b98c, socks: 0xf0b98d, hair: [0x2b1d16, 0x5b3a1e, 0x7a4a22, 0x20140f][i + k * 2], long: !!i !== !!k, number: { text: `${i + 1 + k * 2}`, color: '#fff' } }),
   cam: (p, cam) => { cam.position.set(p.cx * 0.5, 3.5, p.d * 12.2); cam.lookAt(p.cx * 0.35, 1.5, -p.d * 0.5); },
   jump: (n, p) => (n.state === 'rally' && n.to === p ? n.kind === 'spike' : p.swung === 'spike'),
-  setup(n) { // 每隊一位電腦隊友負責舉球
+  setup(n) { // 每隊一位電腦隊友負責舉球；兩人一隊時由真的隊友舉球
+    if (n.dbl) return;
     for (const p of n.pl) { const a = new Avatar({ shirt: kit[p.i][0], pants: p.i ? 0x14346e : 0x1a2140, shorts: true, trim: kit[p.i][1], shoes: 0xe8b98c, socks: 0xf0b98d, hair: p.i ? 0x20140f : 0x7a4a22, long: !p.i, cap: p.i ? 0xffffff : null, number: { text: `${p.i + 3}`, color: '#fff' } }); a.g.rotation.y = p.i ? Math.PI : 0; n.sc.add(a.g); p.mate = { av: a, x: -1.7 * p.d, z: 2.3, tx: -1.7 * p.d, pp: newPose(), at: -9 }; }
   },
   held: (p, t) => V(p.x - p.side * p.d * 0.22, 1.25 + Math.max(0, Math.sin(t * 3)) * 0.25, p.d * (p.z - 0.4)),
   serve(n, p) { const a = n.ball.position.clone().setY(2.1); n.ball.position.copy(a); return { to: n.other(p), segs: [clear(seg(a, V(rand(-2.4, 2.4), 0.8, -p.d * rand(4.6, 5.6)), 1.75 * n.lv.T, 2.1), NET + 0.35)], kind: 'dig', name: '發球' }; },
   // 接球 → 隊友舉球 → 跳起扣球
   shot(n, p, e, off, q, perfect) {
-    const a = n.ball.position, d = p.d, k = n.lv.T, ai = p.ai, o = n.other(p);
-    if (n.kind === 'dig') {
+    const a = n.ball.position, d = p.d, k = n.lv.T, ai = p.ai, o = n.foes(p).find(k => k.m && k.m.armsUp && n.t - k.upAt < 0.75) || n.other(p);
+    if (n.kind === 'dig' && n.dbl) { const good = q > 0.35, mx = clamp(a.x * 0.35 - 1.1 * d, -2.4, 2.4); return { to: n.mate(p), segs: [seg(a, V(mx, 1.95, d * (good ? 2.1 : 2.9)), 1.2 * k, 1.9)], kind: 'set', press: 0, easy: 0.3, name: perfect ? '完美接球' : good ? '接起來了' : '接歪了' }; }
+    if (n.kind === 'set') { const good = q > 0.3 && Math.abs(a.z) < 2.5; return { to: n.mate(p), segs: [seg(a, V(clamp(a.x + d * rand(1.4, 2.3), -2.8, 2.8), good ? 2.62 : 2.45, d * (good ? 0.95 : 1.9)), 1.25 * k, 1.5)], kind: 'spike', press: 0, easy: 0.5, name: perfect ? '漂亮舉球' : good ? '舉球' : '舉歪了' }; }
+    if (n.dbl) n.poor = Math.abs(a.z) > 1.4; if (n.kind === 'dig') {
       const good = q > 0.35, mx = clamp(a.x * 0.35 - 1.1 * d, -2.4, 2.4), sx = clamp(mx + d * rand(1.5, 2.4), -2.8, 2.8), sz = good ? 0.95 : 1.9; n.poor = !good;
       return { to: p, segs: [seg(a, V(mx, 1.75, d * 2.1), 1.05 * k, 1.9), seg(V(mx, 1.75, d * 2.1), V(sx, good ? 2.62 : 2.45, d * sz), 1.12 * k, 1.35)], kind: 'spike', press: 0, easy: 0.5, name: perfect ? '完美接球' : good ? '接起來了' : '接歪了' };
     }
@@ -61,15 +64,15 @@ export const K = {
     if (q < 0.3 || n.poor && !perfect) return { to: o, segs: [clear(seg(a, V(x, 0.8, -d * 5), 1.4 * k, 1.1), NET + 0.2)], kind: 'dig', press: 0.1, name: '推過去' };
     return { to: o, segs: [clear(seg(a, V(x, 0.72, -d * rand(4.2, 6)), (perfect ? 0.72 : 0.84) * k, 0), NET + 0.08)], kind: 'dig', press: perfect ? 1.4 : 1, name: perfect ? '重扣' : '扣球' };
   },
-  sent(n, p, o) { if (o.segs.length > 1) { const M = p.mate; M.tx = o.segs[0].b.x; M.at = n.t + o.segs[0].T; } },
-  joint(n) { n.c.sfx.volley(0.1); n.from.mate.hit = n.t; }, sound: (s, p, o) => s.volley(o.press >= 1 ? 1 : 0.35),
+  sent(n, p, o) { if (!n.dbl && o.segs.length > 1) { const M = p.mate; M.tx = o.segs[0].b.x; M.at = n.t + o.segs[0].T; } },
+  joint(n) { n.c.sfx.volley(0.1); }, sound: (s, p, o) => s.volley(o.press >= 1 ? 1 : 0.35),
   land(n) { n.c.sfx.sand(); n.fx.burst(n.ball.position, 16, [0xf2d6a0, 0xe0bd80, 0xfff0c8], 2.2, { up: 1.6, life: 0.6 }); },
   spin(n, dt) {
     n.ball.rotation.x += dt * (n.state === 'serve' ? 0 : 7); n.ball.rotation.y += dt * 2;
     for (const p of n.pl) { // 隊友
-      const M = p.mate, t = n.t, mine = n.state === 'rally' && n.to === p && n.kind === 'spike', to = M.at - t, s = mine && to < 0.5 && to > -0.35 ? clamp((0.5 - to) / 0.85, 0, 1) : 0, x0 = M.x, bob = Math.sin(t * 5 + p.i) * 0.03, lift = Math.sin(s * Math.PI); if (!mine && n.state !== 'over') M.tx = -1.7 * p.d; M.x += (M.tx - M.x) * (1 - Math.exp(-4.5 * dt)); const r = clamp(Math.abs(M.x - x0) / dt / 2, 0, 1), hr = mix([0.22, 0.12 + bob, -0.36], [0.12, 1, -0.2], lift);
+      if (p.m && n.state === 'rally') { const def = n.to.team !== p.team && n.kind === 'spike'; if (def !== p.def) { p.def = def; n.hint(p, def && n.pts.every(k => k < 3) ? '對手要扣球，舉高雙手攔網' : ''); } }
+      if (n.dbl) continue; const M = p.mate, t = n.t, mine = n.state === 'rally' && n.to === p && n.kind === 'spike', to = M.at - t, s = mine && to < 0.5 && to > -0.35 ? clamp((0.5 - to) / 0.85, 0, 1) : 0, x0 = M.x, bob = Math.sin(t * 5 + p.i) * 0.03, lift = Math.sin(s * Math.PI); if (!mine && n.state !== 'over') M.tx = -1.7 * p.d; M.x += (M.tx - M.x) * (1 - Math.exp(-4.5 * dt)); const r = clamp(Math.abs(M.x - x0) / dt / 2, 0, 1), hr = mix([0.22, 0.12 + bob, -0.36], [0.12, 1, -0.2], lift);
       const win = n.state === 'over' && n.win === p.i; M.av.g.position.set(M.x, win ? Math.abs(Math.sin(t * 7)) * 0.3 : 0, p.d * M.z); M.av.pose(makePose(M.pp, { hr: win ? [0.35, 1, 0] : hr, hl: win ? [-0.35, 1, 0] : [-hr[0], hr[1], hr[2]], crouch: 0.4 - lift * 0.35 + bob, stance: 0.24, stepL: Math.sin(t * 13) * 0.25 * r, stepR: -Math.sin(t * 13) * 0.25 * r }));
-      if (p.m && n.state === 'rally') { const def = n.to !== p && n.kind === 'spike'; if (def !== p.def) { p.def = def; n.hint(p, def && n.pl.every(k => k.pts < 3) ? '對手要扣球，舉高雙手攔網' : ''); } }
     }
   },
 };

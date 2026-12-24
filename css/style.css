@@ -100,6 +100,11 @@ main{position:fixed;inset:0}
 .split #pauseB{right:auto;left:50%;margin-left:-26px;width:52px;height:52px;min-height:0;padding:13px;border:0}.split #pip{left:50%;transform:translateX(-50%);width:min(18vw,180px)}
 #rDuo{display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr));gap:16px;width:100%}#rDuo article{background:#fff;color:var(--ink);border-radius:26px;padding:0 0 14px;overflow:hidden;opacity:.86}#rDuo .won{opacity:1;outline:8px solid var(--sun)}
 #rDuo h3{margin:0;color:#fff;background:#e8431f;font-weight:900;font-size:22px;padding:7px}#rDuo .p1 h3{background:#1c6fe0}#rDuo article[class^=t] h3{background:var(--k)}#rDuo p{font-weight:900;font-size:clamp(48px,8.5vw,96px);line-height:1.15;font-variant-numeric:tabular-nums}#rDuo dl div{display:flex;justify-content:space-between;padding:3px 24px;font-size:17px}#rDuo dd{font-weight:900}
+.cpu{--k:#3b4261}#rDuo .team dl{max-height:26vh;overflow-y:auto}
+#team{position:fixed;z-index:4;left:50%;top:calc(104px + var(--t));transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:#14162be0;color:#fff;border-radius:99px;padding:4px;font-size:17px;font-weight:800;line-height:1;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}#team[hidden],body:not([data-screen=play]):not([data-screen=pause]) #team{display:none}
+#team span{padding:9px 14px;border-radius:99px;background:#e8431f}#team span:last-child{background:#3b4261}#team.team span:last-child{background:#1c6fe0}#team b{font-size:27px;font-weight:900;min-width:1.3em;text-align:center}#team .up{color:var(--sun)}#team small{font-size:13px;margin-left:3px}#team i{font-style:normal;font-size:14px;opacity:.8}
+.split #team{top:calc(138px + var(--t))}
+#swap{align-self:flex-start;min-height:44px;margin-left:4.5em}#sHow .vs{list-style:none;margin:6px 0 0 -1.4em;line-height:1.9}#sHow .vs b{background:var(--k);border-radius:99px;padding:3px 12px;margin-right:4px}#mates em{font-style:normal;font-size:14px;font-weight:800;align-self:center;padding:0 3px}
 #confetti{position:fixed;inset:0;overflow:hidden;pointer-events:none}#confetti i{position:absolute;top:-30px;width:12px;height:20px;border-radius:3px;animation:fall 3s ease-in both}@keyframes fall{to{transform:translate(var(--x),110vh) rotate(var(--r))}}
 #result section{position:relative}
 

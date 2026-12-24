@@ -14,29 +14,31 @@ export function makeRacket(color = 0xd6322b) {
 }
 
 // 球場：full = 兩端都有看台（對戰時兩個人從兩邊看）
-function court(sc, full) {
+function court(sc, full, dbl) {
+    const ex = dbl ? 1.37 : 0; // 雙打場地兩側各寬 1.37 公尺
     // 草地球場：割草條紋，底線後面被踩得比較禿
     const lawn = (c, stripes, rep) => grain(c, ['#2c7a35', '#8fd066', '#5fb04a'], rep, { n: 3200, stripes });
-    sc.add(ground(160, 160, 0xffffff, [0, -0.03, 0], grain('#3f8f54', ['#2f7a45', '#63b06b'], [30, 30])), ground(20, 38, 0xffffff, [0, -0.01, 0], lawn('#2f8a3c', '#37954a', [10, 19])), ground(8.23, 23.77, 0xffffff, [0, 0, 0], lawn('#4fae48', '#62c057', [4, 12])));
+    sc.add(ground(160, 160, 0xffffff, [0, -0.03, 0], grain('#3f8f54', ['#2f7a45', '#63b06b'], [30, 30])), ground(20, 38, 0xffffff, [0, -0.01, 0], lawn('#2f8a3c', '#37954a', [10, 19])), ground(8.23 + ex * 2, 23.77, 0xffffff, [0, 0, 0], lawn('#4fae48', '#62c057', [dbl ? 5 : 4, 12])));
     const worn = paint(256, 128, (g, w, h) => { for (let i = 0; i < 1500; i++) { const r = Math.sqrt(-2 * Math.log(1 - Math.random())) * 0.17, a = rand(0, 7); g.fillStyle = pick(['#c9b26a', '#b59c58', '#a8b45c']); g.globalAlpha = rand(0.12, 0.4); g.beginPath(); g.ellipse(w * (0.5 + Math.cos(a) * r), h * (0.5 + Math.sin(a) * r), rand(2, 7), rand(1, 3), 0, 0, 7); g.fill(); } });
     for (const z of [-12.1, 12.1]) { const m = ground(5.6, 1.9, 0xffffff, [0, 0.006, z], worn); m.material.transparent = true; m.material.depthWrite = false; sc.add(m); }
     const line = (w, d, x, z) => { const l = ground(w, d, 0xffffff, [x, 0.012, z]); sc.add(l); };
     for (const x of [-4.115, 4.115]) line(0.07, 23.8, x, 0);
-    for (const z of [-11.885, 11.885]) line(8.3, 0.09, 0, z);
+    if (dbl) for (const x of [-5.485, 5.485]) line(0.07, 23.8, x, 0);
+    for (const z of [-11.885, 11.885]) line(8.3 + ex * 2, 0.09, 0, z);
     for (const z of [-6.4, 6.4]) line(8.23, 0.06, 0, z);
     line(0.06, 12.8, 0, 0);
     // 球網
     const tx = paint(32, 32, g => { g.clearRect(0, 0, 32, 32); g.strokeStyle = '#16211c'; g.lineWidth = 3; g.strokeRect(0, 0, 32, 32); }, [100, 9]);
-    const net = new THREE.Mesh(new THREE.PlaneGeometry(10.4, 0.9), mat(0xffffff, { map: tx, transparent: true, side: THREE.DoubleSide })); net.position.y = 0.45; sc.add(net);
-    sc.add(box(10.4, 0.07, 0.03, 0xffffff, [0, 0.92, 0]), box(0.05, 0.9, 0.03, 0xffffff, [0, 0.45, 0]));
-    for (const x of [-5.2, 5.2]) sc.add(mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.05, 14), shiny(0x24463a, 0.3), [x, 0.52, 0]), mesh(new THREE.SphereGeometry(0.075, 14, 10), shiny(0xffd21f, 0.3), [x, 1.08, 0]));
+    const net = new THREE.Mesh(new THREE.PlaneGeometry(10.4 + ex * 2, 0.9), mat(0xffffff, { map: tx, transparent: true, side: THREE.DoubleSide })); net.position.y = 0.45; sc.add(net);
+    sc.add(box(10.4 + ex * 2, 0.07, 0.03, 0xffffff, [0, 0.92, 0]), box(0.05, 0.9, 0.03, 0xffffff, [0, 0.45, 0]));
+    for (const x of [-5.2 - ex, 5.2 + ex]) sc.add(mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.05, 14), shiny(0x24463a, 0.3), [x, 0.52, 0]), mesh(new THREE.SphereGeometry(0.075, 14, 10), shiny(0xffd21f, 0.3), [x, 1.08, 0]));
     // 裁判椅與裁判、遮陽傘
-    sc.add(box(0.8, 0.08, 0.8, 0xffffff, [6.6, 1.5, 0]), box(0.08, 0.9, 0.8, 0xffffff, [7, 1.95, 0]));
-    for (const [x, z] of [[6.25, -0.35], [6.25, 0.35], [6.95, -0.35], [6.95, 0.35]]) sc.add(box(0.07, 1.5, 0.07, 0xffffff, [x, 0.75, z]));
-    const ump = new Avatar({ shirt: 0x1d3f8f, pants: 0xf2efe6, cap: 0xffffff }); ump.pose(makePose(newPose(), { hr: [0.2, 0, -0.3], hl: [-0.2, 0, -0.3], crouch: 1, stepL: -0.4, stepR: -0.4 })); ump.g.position.set(6.7, 1.12, 0); ump.g.rotation.y = Math.PI / 2; sc.add(ump.g);
-    const um = mesh(new THREE.ConeGeometry(1.15, 0.5, 8), mat(0xffd21f, { flatShading: true }), [6.8, 3.25, 0]); sc.add(um, box(0.05, 2, 0.05, 0xffffff, [7.1, 2.3, 0]));
+    const side = new THREE.Group(); side.position.x = ex; sc.add(side); side.add(box(0.8, 0.08, 0.8, 0xffffff, [6.6, 1.5, 0]), box(0.08, 0.9, 0.8, 0xffffff, [7, 1.95, 0]));
+    for (const [x, z] of [[6.25, -0.35], [6.25, 0.35], [6.95, -0.35], [6.95, 0.35]]) side.add(box(0.07, 1.5, 0.07, 0xffffff, [x, 0.75, z]));
+    const ump = new Avatar({ shirt: 0x1d3f8f, pants: 0xf2efe6, cap: 0xffffff }); ump.pose(makePose(newPose(), { hr: [0.2, 0, -0.3], hl: [-0.2, 0, -0.3], crouch: 1, stepL: -0.4, stepR: -0.4 })); ump.g.position.set(6.7, 1.12, 0); ump.g.rotation.y = Math.PI / 2; side.add(ump.g);
+    const um = mesh(new THREE.ConeGeometry(1.15, 0.5, 8), mat(0xffd21f, { flatShading: true }), [6.8, 3.25, 0]); side.add(um, box(0.05, 2, 0.05, 0xffffff, [7.1, 2.3, 0]));
     // 場邊長椅與球袋
-    for (const z of [-3, 3]) sc.add(box(0.6, 0.08, 1.8, 0xf2efe6, [6.7, 0.45, z]), box(0.1, 0.42, 1.6, 0x8a6a48, [6.7, 0.21, z]), box(0.35, 0.35, 0.8, z < 0 ? 0xe5482d : 0x1c6fe0, [6.7, 0.66, z]));
+    for (const z of [-3, 3]) side.add(box(0.6, 0.08, 1.8, 0xf2efe6, [6.7, 0.45, z]), box(0.1, 0.42, 1.6, 0x8a6a48, [6.7, 0.21, z]), box(0.35, 0.35, 0.8, z < 0 ? 0xe5482d : 0x1c6fe0, [6.7, 0.66, z]));
     const ends = full ? [-1, 1] : [-1], len = full ? 15 : 8, rows = [];
     for (const d of ends) {
       const z = d * 19 + (full && d > 0 ? 6 : 0); rows.push({ from: [-12, z], to: [12, z], y: 1.3, steps: 6, back: [0, d] }); sc.add(box(24, 1.5, 0.2, 0x174636, [0, 0.75, z - d * 0.8]));
@@ -187,13 +189,13 @@ function hold(av, el, wr, r) {
   av.g.updateMatrixWorld(); const a = av.world(el), w = av.world(wr); r.position.copy(w); a.subVectors(w, a).normalize(); a.y += 0.35; r.quaternion.setFromUnitVectors(V(0, 1, 0), a.normalize());
 }
 
-const avatar = i => new Avatar({ shirt: i ? 0x1c6fe0 : 0xe8431f, pants: 0xffffff, cap: 0xffffff, shorts: true, long: !!i, hair: i ? 0x5b3a1e : 0x2b1d16, number: { text: `${i + 1}`, color: '#fff' } });
+const avatar = (i, k = 0) => new Avatar({ shirt: i ? 0x1c6fe0 : 0xe8431f, pants: 0xffffff, cap: k ? null : 0xffffff, shorts: true, long: !!i !== !!k, hair: [0x2b1d16, 0x5b3a1e, 0x7a4a22, 0x1a1210][i + k * 2], number: { text: `${i + 1 + k * 2}`, color: '#fff' } });
 /** 雙人與連線對打用共用的對打核心，先拿七分 */
 const K = {
-  goal: 7, base: PZ + 0.35, reach: 0.68, behind: 0.6, fov: 44, ring: 0.32, r: R, rest: 0.7, kill: '致勝重擊', kmh: [70, 95], pop: 1.1, trail: [0xf4ffb0, 0.06],
-  build(st, sc) { st.sky('#2f8fe0', '#d3eefb', 60, 170); st.light({ dir: [-7, 15, 3], area: 14 }); return court(sc, true); },
+  goal: 7, base: PZ + 0.35, lane: 2.3, gap: 1.8, reach: 0.68, behind: 0.6, fov: 44, ring: 0.32, r: R, rest: 0.7, kill: '致勝重擊', kmh: [70, 95], pop: 1.1, trail: [0xf4ffb0, 0.06],
+  build(st, sc, duo, dbl) { st.sky('#2f8fe0', '#d3eefb', 60, 170); st.light({ dir: [-7, 15, 3], area: 14 }); return court(sc, true, dbl); },
   ball: makeBall, avatar, tool: i => makeRacket(i ? 0x1c6fe0 : 0xe8431f),
-  cam: (p, cam) => { cam.position.set(p.cx * 0.55, 3.1, p.d * (PZ + 5.9)); cam.lookAt(p.cx * 0.33, 0.75, -p.d); },
+  cam: (p, cam, n) => { cam.position.set(p.cx * (n.dbl ? 0.84 : 0.55), 3.1, p.d * (PZ + 5.9)); cam.lookAt(p.cx * (n.dbl ? 0.66 : 0.33), 0.75, -p.d); },
   held: (p, t) => V(p.x - p.side * p.d * 0.35, 1.15 + Math.sin(t * 5) * 0.06, p.d * (p.z - 0.45)),
   // 落地彈一下再到對方面前
   to(n, p, x, z, T, extra) {
@@ -201,7 +203,7 @@ const K = {
   },
   serve(n, p, e) { n.ball.position.set(p.x + p.side * p.d * 0.3, 2.45, p.d * (PZ - 0.2)); return K.to(n, p, rand(-2.4, 2.4), rand(4.9, 6), 1.25 - e.power * 0.3, { name: '發球' }); },
   shot(n, p, e, off, q, perfect) { // 來回越久球越快，總會分出勝負
-    const T = Math.max(0.95, 1.62 - e.power * 0.36 - q * 0.14 - n.rally * 0.02) * [1.12, 1, 0.9][n.c.level], strong = perfect && e.power > 0.6; return K.to(n, p, aimX(n, p, off, perfect, 3.1), rand(7.8, 10.2) - (1 - q) * 2, T * (strong ? 0.92 : 1), { press: strong ? 1 : perfect ? 0.5 : 0, name: strong ? '重擊' : '' });
+    const T = Math.max(0.95, 1.62 - e.power * 0.36 - q * 0.14 - n.rally * 0.02) * [1.12, 1, 0.9][n.c.level], strong = perfect && e.power > 0.6; return K.to(n, p, aimX(n, p, off, perfect, n.dbl ? 4.1 : 3.1), rand(7.8, 10.2) - (1 - q) * 2, T * (strong ? 0.92 : 1), { press: strong ? 1 : perfect ? 0.5 : 0, name: strong ? '重擊' : '' });
   },
   sound: (s, p) => s.racket(p), joint(n) { n.c.sfx.bounce(); n.fx.burst(n.ball.position, 5, [0x7cc653, 0xd8dc9a], 1.2, { up: 1, life: 0.4 }); }, land: n => n.c.sfx.bounce(),
 };
