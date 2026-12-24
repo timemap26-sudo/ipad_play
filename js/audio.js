@@ -47,5 +47,11 @@ export const sfx = {
   whistle: () => { for (let i = 0; i < 6; i++) tone(2300 + (i % 2) * 160, 2300, 0.07, { type: 'square', vol: 0.07, at: i * 0.05 }); },
   bell: () => [0, 0.28].forEach(at => { tone(1480, 1470, 0.7, { type: 'triangle', vol: 0.35, at }); tone(2210, 2200, 0.5, { vol: 0.15, at }); }),
   aww: () => tone(330, 200, 0.35, { type: 'triangle', vol: 0.2, attack: 0.02 }),
+  gun: () => { noise(0.16, { type: 'lowpass', f: 3800, f1: 300, vol: 0.6 }); tone(170, 50, 0.12, { vol: 0.45 }); },
+  bow: () => { tone(210, 90, 0.16, { type: 'triangle', vol: 0.5 }); noise(0.1, { f: 1500, f1: 3200, vol: 0.18 }); },
+  thud: () => { tone(190, 85, 0.09, { type: 'triangle', vol: 0.6 }); noise(0.03, { f: 1600, vol: 0.3 }); },
+  pins: (n = 5) => { for (let i = 0; i < Math.min(10, n + 1); i++) { const at = i * 0.035 + Math.random() * 0.03; tone(620 + Math.random() * 500, 420, 0.08, { type: 'triangle', vol: 0.32, at }); noise(0.03, { f: 2300, vol: 0.22, at }); } },
+  shatter: () => { for (let i = 0; i < 5; i++) tone(1500 + Math.random() * 1600, 1100, 0.07, { type: 'triangle', vol: 0.14, at: i * 0.022 }); noise(0.07, { f: 4200, vol: 0.3 }); },
+  bark: () => [0, 0.17].forEach(at => tone(430, 210, 0.1, { type: 'sawtooth', vol: 0.16, at })),
   fanfare: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, f, i === 5 ? 0.6 : 0.16, { type: 'triangle', vol: 0.3, at: i * 0.13 })),
 };

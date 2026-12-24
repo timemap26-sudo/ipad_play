@@ -1,4 +1,4 @@
-import { THREE, mat, flat, box, ground, mesh, rand, clamp, damp, pick, crowd, Particles, Trail, TimingRing, Avatar } from '../stage.js';
+import { THREE, mat, shiny, flat, box, ground, mesh, rand, clamp, damp, pick, crowd, grain, glow, beam, sign, Particles, Impact, Trail, TimingRing, Avatar, bush } from '../stage.js';
 import { newPose, makePose, ik } from '../pose.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), MOUND = -17.6, FENCE = 108;
@@ -6,13 +6,14 @@ const LEVEL = [{ s: 1.25, kinds: 2 }, { s: 1, kinds: 4 }, { s: 0.8, kinds: 5 }];
 const KINDS = [{ n: '直球', T: 0.95, k: 138, bx: 0, by: 0 }, { n: '慢速球', T: 1.3, k: 105, bx: 0, by: -0.15 }, { n: '曲球', T: 1.2, k: 115, bx: 0.5, by: -0.75 }, { n: '滑球', T: 1.02, k: 128, bx: -0.75, by: -0.1 }, { n: '火球', T: 0.78, k: 156, bx: 0, by: 0.1 }];
 
 export function stadium(sc, { night = false } = {}) {
-  const grass = 0x3f9b4a;
-  sc.add(ground(420, 420, grass, [0, -0.04, -60]));
-  for (let i = 0; i < 7; i++) { const r = new THREE.Mesh(new THREE.RingGeometry(38 + i * 11, 43.5 + i * 11, 48, 1, Math.PI * 0.22, Math.PI * 0.56), mat(0x4aab55)); r.rotation.x = -Math.PI / 2; r.position.y = -0.025; sc.add(r); }
-  const dirt = new THREE.Mesh(new THREE.CircleGeometry(31, 48, Math.PI * 0.22, Math.PI * 0.56), mat(0xc58a55)); dirt.rotation.x = -Math.PI / 2; dirt.position.set(0, -0.015, 1); dirt.receiveShadow = true; sc.add(dirt);
-  const inf = ground(19, 19, 0x4aab55, [0, -0.005, -19]); inf.rotation.z = Math.PI / 4; sc.add(inf);
-  const home = new THREE.Mesh(new THREE.CircleGeometry(4, 32), mat(0xc58a55)); home.rotation.x = -Math.PI / 2; home.receiveShadow = true; sc.add(home);
-  const md = mesh(new THREE.CylinderGeometry(1.5, 2.6, 0.28, 24), mat(0xc58a55), [0, 0.1, MOUND], false); md.receiveShadow = true; sc.add(md);
+  const turf = (c, n) => grain(c, ['#2f8a40', '#7cc46a', '#1f7434'], [n, n]), soil = n => grain('#c58a55', ['#a86d3c', '#e0ab78', '#8f5a30'], [n, n]);
+  const grass = mat(0xffffff, { map: turf('#4aab55', 0.12) }), dirtM = mat(0xffffff, { map: soil(6) }), dirtS = mat(0xffffff, { map: soil(2) });
+  sc.add(ground(420, 420, 0xffffff, [0, -0.04, -60], turf('#3f9b4a', 70)));
+  for (let i = 0; i < 7; i++) { const r = new THREE.Mesh(new THREE.RingGeometry(38 + i * 11, 43.5 + i * 11, 48, 1, Math.PI * 0.22, Math.PI * 0.56), grass); r.rotation.x = -Math.PI / 2; r.position.y = -0.025; sc.add(r); }
+  const dirt = new THREE.Mesh(new THREE.CircleGeometry(31, 48, Math.PI * 0.22, Math.PI * 0.56), dirtM); dirt.rotation.x = -Math.PI / 2; dirt.position.set(0, -0.015, 1); dirt.receiveShadow = true; sc.add(dirt);
+  const inf = ground(19, 19, 0xffffff, [0, -0.005, -19], grain('#4aab55', ['#2f8a40', '#7cc46a'], [5, 5], { stripes: '#55b861' })); inf.rotation.z = Math.PI / 4; sc.add(inf);
+  const home = new THREE.Mesh(new THREE.CircleGeometry(4, 32), dirtS); home.rotation.x = -Math.PI / 2; home.receiveShadow = true; sc.add(home);
+  const md = mesh(new THREE.CylinderGeometry(1.5, 2.6, 0.28, 24), dirtS, [0, 0.1, MOUND], false); md.receiveShadow = true; sc.add(md);
   const plate = new THREE.Mesh(new THREE.CircleGeometry(0.3, 5), flat(0xffffff)); plate.rotation.set(-Math.PI / 2, 0, -Math.PI / 2); plate.position.y = 0.012; sc.add(plate);
   for (const s of [-1, 1]) {
     const l = ground(0.12, 112, 0xffffff, [s * 39.6, 0.006, -39.6]); l.rotation.z = -s * Math.PI / 4; sc.add(l);
@@ -27,38 +28,43 @@ export function stadium(sc, { night = false } = {}) {
   const rows = []; const pts = [-44, -26, -9, 9, 26, 44].map(a => [Math.sin(a * Math.PI / 180) * 113, -Math.cos(a * Math.PI / 180) * 113]);
   for (let i = 0; i < 5; i++) { const mx = (pts[i][0] + pts[i + 1][0]) / 2, mz = (pts[i][1] + pts[i + 1][1]) / 2, l = Math.hypot(mx, mz); rows.push({ from: pts[i], to: pts[i + 1], y: 3.4, steps: 4, back: [mx / l * 2, mz / l * 2] }); }
   const cr = crowd(sc, rows, { base: night ? 0x2c3a66 : 0x8fa3b5 });
-  for (const x of [-62, 62]) { sc.add(box(1.3, 34, 1.3, 0xdfe6ea, [x, 17, -122], false)); const p = mesh(new THREE.BoxGeometry(17, 9, 1), flat(0xfffbe0, { fog: false }), [x, 37, -121], false); sc.add(p); }
+  // 牆上看板、看台後方的樹與燈塔
+  ['動動運動會', '加油', '全壘打', '衝啊', '動動運動會'].forEach((t, i) => { const a = (i - 2) * 0.33, k = sign(t, 20, 2.7, { fg: i % 2 ? '#14162b' : '#fff', bg: i % 2 ? '#ffd21f' : ['#d8232a', '#1c6fe0', '#1c6fe0'][i >> 1] }); k.position.set(Math.sin(a) * (FENCE - 1.3), 1.65, -Math.cos(a) * (FENCE - 1.3)); k.rotation.y = -a; sc.add(k); });
+  if (!night) for (let i = 0; i < 26; i++) { const a = (i - 12.5) * 0.09, t = bush(rand(5, 8), pick([0x3f8f45, 0x5aa550, 0x2f7a48])); t.position.set(Math.sin(a) * rand(140, 158), -1, -Math.cos(a) * rand(140, 158)); sc.add(t); }
+  else for (let i = 0; i < 34; i++) { const h = rand(14, 46), x = (i - 16.5) * 9 + rand(-2, 2), b = box(rand(6, 9), h, 6, pick([0x1a2558, 0x202c66, 0x162050]), [x, h / 2, -168], false); b.material.fog = false; sc.add(b); for (let k = 0; k < 7; k++) sc.add(mesh(new THREE.PlaneGeometry(1, 1.3), flat(0xffe9a8, { fog: false }), [x + pick([-2, 0, 2]), rand(8, Math.max(9, h - 2)), -164.9], false)); }
+  for (const x of [-62, 62]) { sc.add(box(1.3, 34, 1.3, 0xdfe6ea, [x, 17, -122], false)); const p = mesh(new THREE.BoxGeometry(17, 9, 1), flat(0x2a3148, { fog: false }), [x, 37, -121], false); sc.add(p); for (let i = 0; i < 12; i++) { const X = x + (i % 4 - 1.5) * 4, Y = 37 + (Math.floor(i / 4) - 1) * 2.8; sc.add(mesh(new THREE.CircleGeometry(1.15, 16), flat(0xfffbe0, { fog: false }), [X, Y, -120.3], false)); } sc.add(glow(0xfff1c0, night ? 52 : 26, [x, 37, -119], night ? 0.75 : 0.35)); if (night) sc.add(beam(0xcfe0ff, 26, 120, [x, 37, -121], [x * 0.1, 0, -20], 0.1)); }
   const by = night ? 29 : 21, board = box(34, 13, 1, 0x112a22, [0, by, -128], false); sc.add(board, box(1, by, 1, 0x112a22, [-13, by / 2, -128], false), box(1, by, 1, 0x112a22, [13, by / 2, -128], false));
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 390; const x = cv.getContext('2d'); x.fillStyle = '#ffd21f'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '900 190px "Chiron GoRound TC", "PingFang TC", sans-serif'; x.fillText(night ? '投球挑戰' : '全壘打賽', 512, 205);
   const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; const face = new THREE.Mesh(new THREE.PlaneGeometry(33, 12.6), flat(0xffffff, { map: tx, transparent: true, fog: false })); face.position.set(0, by, -127.3); sc.add(face);
   return cr;
 }
 export const makeBaseball = () => {
-  const b = mesh(new THREE.SphereGeometry(0.075, 16, 12), mat(0xffffff, { emissive: 0x555555 }));
+  const b = mesh(new THREE.SphereGeometry(0.075, 22, 16), shiny(0xffffff, 0.55, { emissive: 0x555555 }));
   for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.006, 6, 20), flat(0xd8232a)); r.position.x = s * 0.047; r.rotation.y = Math.PI / 2; b.add(r); } return b;
 };
 
 export default class Baseball {
   constructor(c) {
     this.c = c; const { stage: s, motion: m } = c, sc = s.scene; this.lv = LEVEL[c.level]; m.touchStyle = 'both';
-    s.sky('#2f86d6', '#ffe3b0', 90, 330); s.light({ dir: [8, 12, 5], area: 6, center: [0, 0, 0] }); this.crowd = stadium(sc);
+    s.sky('#1f7ddb', '#d9effa', 110, 420, { sunY: 0.24 }); s.light({ dir: [8, 12, 5], area: 6, center: [0, 0, 0] }); this.crowd = stadium(sc);
     this.side = m.side;
-    this.me = new Avatar({ shirt: 0xf6f6f2, pants: 0xf6f6f2, cap: 0xc8202f, shoes: 0x1a1a1a, number: { text: '24', color: '#c8202f' } }); this.me.g.position.set(-this.side * 1.05, 0, 0.55); sc.add(this.me.g);
+    this.me = new Avatar({ shirt: 0xf6f6f2, pants: 0xf6f6f2, cap: c.i ? 0x1c6fe0 : 0xc8202f, shoes: 0x1a1a1a, trim: c.i ? 0x1c6fe0 : 0xc8202f, number: { text: '24', color: c.i ? '#1c6fe0' : '#c8202f' } }); this.me.g.position.set(-this.side * 1.05, 0, 0.55); sc.add(this.me.g);
     this.pit = new Avatar({ shirt: 0x1d3f8f, pants: 0xe9e9e4, cap: 0x1d3f8f, shoes: 0x1a1a1a }); this.pit.g.rotation.y = Math.PI; this.pit.g.position.set(0, 0.24, MOUND); sc.add(this.pit.g); this.pp = newPose();
     // 外野手
     for (const [x, z] of [[-42, -62], [0, -78], [42, -62], [-14, -34], [15, -34]]) { const f = new Avatar({ shirt: 0x1d3f8f, pants: 0xe9e9e4, cap: 0x1d3f8f }); f.pose(makePose(newPose(), { crouch: 0.4, hr: [0.2, 0.1, -0.3], hl: [-0.2, 0.1, -0.3], stance: 0.3 })); f.g.position.set(x, 0, z); f.g.rotation.y = Math.PI; sc.add(f.g); }
-    const bg = this.bat = new THREE.Group(); bg.add(mesh(new THREE.CylinderGeometry(0.043, 0.02, 0.88, 12), mat(0xd9a05b), [0, 0.42, 0]), mesh(new THREE.SphereGeometry(0.043, 12, 8), mat(0xd9a05b), [0, 0.86, 0]), mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 10), mat(0x7a4a22), [0, -0.02, 0])); sc.add(bg);
+    const bg = this.bat = new THREE.Group(); bg.add(mesh(new THREE.CylinderGeometry(0.043, 0.02, 0.88, 12), shiny(0xd9a05b, 0.3), [0, 0.42, 0]), mesh(new THREE.SphereGeometry(0.043, 12, 8), shiny(0xd9a05b, 0.3), [0, 0.86, 0]), mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 10), mat(0x7a4a22), [0, -0.02, 0])); sc.add(bg);
     this.swingT = -9; this.batDir = V(0, 1, 0);
     // 雙手握在棒上
     this.me.arm = J => { const p = this.gripL; if (!p) return; const a = V(-0.4, -1, 0.3), b = V(0.4, -1, 0.3); ik(J[11], p, 0.28, 0.26, a, J[13], J[15]); ik(J[12], p, 0.28, 0.26, b, J[14], J[16]); };
     this.ball = makeBaseball(); sc.add(this.ball); this.v = V(0, 0, 0); this.trail = new Trail(sc, 0xffffff, 0.07, 22, 0.55); this.fx = new Particles(sc, 140, 0.07); this.ring = new TimingRing(sc, 0.27);
-    this.fire = new Particles(sc, 200, 0.6);
+    this.fire = new Particles(sc, 200, 0.6); this.imp = new Impact(sc);
     this.t = 0; this.n = 0; this.total = 10; this.stats = { hr: 0, hits: 0, far: 0, sum: 0, streak: 0, bestStreak: 0, pts: 0 };
-    this.camP = V(this.side * 0.35, 1.75, 4.6); this.look = V(0, 1.15, -12); s.setFov(40); s.camera.position.copy(this.camP); s.camera.lookAt(this.look);
+    this.camP = V(this.side * (c.players > 1 ? -0.2 : 0.35), 1.75, c.players > 1 ? 5.1 : 4.6); this.look = V(0, 1.15, -12); s.setFov(40); s.camera.position.copy(this.camP); s.camera.lookAt(this.look);
     this.state = 'wait'; this.at = 1.2; this.ball.visible = false; this.hud();
   }
-  hud() { this.c.hud.score([{ k: '全壘打', v: this.stats.hr }, { k: '最遠', v: `${this.stats.far}`, s: '公尺' }, { k: '剩餘', v: this.total - this.n, s: '球' }]); }
-  windup() { this.state = 'windup'; this.n++; this.w0 = this.t; this.kind = pick(KINDS.slice(0, this.lv.kinds)); this.T = this.kind.T * this.lv.s; this.end = V(rand(-0.2, 0.2), rand(0.75, 1.15), 0); this.swung = false; this.q = null; this.hud(); }
+  get points() { return this.stats.pts; }
+  hud() { this.c.hud.score([...(this.c.players > 1 ? [{ k: '分數', v: this.stats.pts }] : []), { k: '全壘打', v: this.stats.hr }, { k: '最遠', v: `${this.stats.far}`, s: '公尺' }, { k: '剩餘', v: this.total - this.n, s: '球' }]); }
+  windup() { this.state = 'windup'; this.n++; this.w0 = this.t; const R = (a, b) => a + this.c.rng() * (b - a); this.kind = KINDS[Math.floor(this.c.rng() * this.lv.kinds)]; this.T = this.kind.T * this.lv.s; this.end = V(R(-0.2, 0.2), R(0.75, 1.15), 0); this.swung = false; this.q = null; this.hud(); }
   ballAt(k) { const a = this.from, b = this.end, c = Math.sin(Math.min(k, 1) * Math.PI), kd = this.kind; return V(a.x + (b.x - a.x) * k + kd.bx * c * 0.5, a.y + (b.y - a.y) * k + c * (0.32 - kd.by * 0.5), a.z + (b.z - a.z) * k); }
   after(d) { this.state = 'after'; this.at = this.t + d; this.ring.hide(); }
   hit(q) {
@@ -67,7 +73,7 @@ export default class Baseball {
     const sp = 23 + ql * 13 + q.e.power * 5 + (perfect ? 4 : 0), el = (perfect ? rand(26, 33) : rand(28 - (1 - ql) * 34, 32 + (1 - ql) * 26)) * Math.PI / 180;
     this.ball.position.copy(this.end); this.v.set(Math.sin(ang) * Math.cos(el) * sp, Math.sin(el) * sp, -Math.cos(ang) * Math.cos(el) * sp);
     this.state = 'fly'; this.f0 = this.t; this.ang = ang; this.foul = Math.abs(ang) > Math.PI / 4; this.first = null; this.over = false; this.perfect = perfect; this.trail.clear();
-    sfx.bat(ql); this.fx.burst(this.end, perfect ? 40 : 14, [0xffe14a, 0xffffff], perfect ? 6 : 3.5); stage.shake = perfect ? 1 : 0.4; if (perfect) hud.toast('正中球心', '', 'good'); this.ring.hide();
+    sfx.bat(ql); this.imp.hit(this.end, perfect ? 0xffe14a : 0xffffff, perfect ? 1.4 : 0.7); this.fx.burst(this.end, perfect ? 40 : 14, [0xffe14a, 0xffffff], perfect ? 6 : 3.5); stage.shake = perfect ? 1 : 0.4; if (perfect) hud.toast('正中球心', '', 'good'); this.ring.hide();
   }
   settle() {
     const { hud, sfx } = this.c, s = this.stats, p = this.first, d = Math.round(Math.hypot(p.x, p.z));
@@ -136,7 +142,7 @@ export default class Baseball {
     const cp = far ? V(b.x * 0.42, Math.max(3.5, b.y * 0.55 + 3), b.z * 0.5 + 9) : this.camP, lk = far ? b : V(0, 1.15, -12), kk = far ? 3.2 : 5;
     this.cp = (this.cp || this.camP.clone()).lerp(cp, 1 - Math.exp(-kk * dt)); this.look.lerp(lk, 1 - Math.exp(-(far ? 7 : 5) * dt)); cam.position.copy(this.cp); cam.lookAt(this.look);
     if (this.state !== 'fly' && !(this.state === 'after' && this.first)) this.first = null;
-    this.fx.update(dt); this.fire.update(dt); this.trail.update(cam); this.crowd.update(dt, t);
+    this.fx.update(dt); this.imp.update(dt, cam); this.fire.update(dt); this.trail.update(cam); this.crowd.update(dt, t);
   }
 }
 const tw = newPose();

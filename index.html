@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>動動運動會</title>
-<meta name="description" content="用 iPad 前鏡頭玩的體感遊戲：網球、棒球打擊、滑雪、投球九宮格、拳擊、守門員、切水果、雙人呼拉圈。">
+<meta name="description" content="用 iPad 前鏡頭玩的體感遊戲：網球、棒球、拳擊、保齡球、高爾夫、射箭等十五種運動，都可以雙人對戰。">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="動動運動會"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -17,9 +17,8 @@
 <canvas id="stage"></canvas>
 
 <div class="screen" data-on="play pause">
-  <div id="score"></div><div id="prog" hidden><i></i></div>
+  <div class="hud p0"></div><div class="hud p1"></div>
   <button id="pauseB" aria-label="暫停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg></button>
-  <div id="toast" hidden></div><div id="hint" hidden></div><div id="away" hidden>請站回鏡頭前</div><div id="flash"></div>
 </div>
 <div id="pip"><canvas id="cam" width="240" height="180"></canvas></div>
 <div class="screen" data-on="count" id="count"><b id="num">3</b><p id="countT">站在中間，身體站直</p></div>
@@ -28,7 +27,7 @@
   <div id="art"></div>
   <section>
     <h1>動動運動會</h1>
-    <p>把 iPad 立在桌上，退後兩步。你的身體就是遊戲手把。</p>
+    <p>把 iPad 立在桌上，退後兩步。十五種運動，一個人玩或兩個人對戰。</p>
     <div class="row"><button id="start" class="pri">開啟鏡頭，開始玩</button><button id="touch">用手指玩</button></div>
     <div id="load" hidden><span id="loadT"></span><u><i id="bar"></i></u></div>
     <div id="err" role="alert" hidden><b id="errT"></b><span id="errD"></span></div>
@@ -48,6 +47,7 @@
     <div class="f"><span>難度</span><div class="seg" id="oLevel"></div></div>
     <div class="f" id="fPlayers"><span>人數</span><div class="seg" id="oPlayers"></div></div>
     <div class="f" id="fHand"><span>慣用手</span><div class="seg" id="oHand"></div></div>
+    <div class="f" id="fHand2"><span>右邊的人</span><div class="seg" id="oHand2"></div></div>
     <div class="f" id="fSens"><span>靈敏度</span><div class="seg" id="oSens"></div></div>
     <p id="sHint"></p><div class="armbar"><i></i></div>
     <div class="row"><button id="go" class="pri" data-dwell>開始</button><button class="home" data-dwell>選別的遊戲</button></div>
@@ -57,7 +57,8 @@
 <div class="screen veil" data-on="pause" hidden><section><h2>暫停</h2><div class="col"><button id="resume" class="pri" data-dwell>繼續</button><button id="restart" data-dwell>重新開始</button><button class="home" data-dwell>選別的遊戲</button></div></section></div>
 
 <div class="screen" data-on="result" id="result" hidden>
-  <section><h2 id="rTitle"></h2><p id="rScore"></p><p id="rBest"></p><dl id="rStats"></dl>
+  <div id="confetti"></div>
+  <section><h2 id="rTitle"></h2><div id="rDuo" hidden></div><p id="rBest"></p><div id="rOne"><p id="rScore"></p><dl id="rStats"></dl></div>
     <p id="rHint">高舉雙手再玩一次</p><div class="armbar"><i></i></div>
     <div class="row"><button id="again" class="pri" data-dwell>再玩一次</button><button id="opts" data-dwell>調整設定</button><button class="home" data-dwell>選別的遊戲</button></div></section>
 </div>
