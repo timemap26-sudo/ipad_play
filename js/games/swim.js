@@ -1,14 +1,14 @@
-import { THREE, mat, shiny, flat, box, ground, mesh, rand, clamp, damp, pick, crowd, paint, sign, Particles, Avatar, bush, tree } from '../stage.js';
-import { newPose, makePose } from '../pose.js';
+import { THREE, mat, shiny, flat, box, ground, mesh, rand, clamp, damp, pick, crowd, paint, sign, Particles, bush, tree } from '../stage.js';
+import { swimmer, perform, ease, Foam } from '../strokes.js';
 import { seats, TEAM, fuse } from '../props.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), LEN = 25, TOTAL = 100, LANE = 2.3, PI = Math.PI;
 // 個人混合四式：每 25 公尺換一種
 const STYLE = [
-  { id: 'fly', n: '蝶式', both: 1, ideal: 1.02, v: 1.85, how: '兩隻手一起舉高，一起往下划' },
-  { id: 'back', n: '仰式', ideal: 0.66, v: 1.75, how: '兩隻手輪流舉高再放下' },
-  { id: 'breast', n: '蛙式', both: 1, ideal: 1.1, v: 1.6, how: '雙手在胸前合起來，再往兩邊撥開' },
-  { id: 'free', n: '自由式', ideal: 0.52, v: 2.05, how: '兩隻手快速輪流往下划' },
+  { id: 'fly', n: '蝶式', both: 1, ideal: 1.02, w: 5, v: 1.85, how: '兩隻手一起舉高，一起往下划' },
+  { id: 'back', n: '仰式', ideal: 0.66, w: 6, v: 1.75, how: '兩隻手輪流舉高再放下' },
+  { id: 'breast', n: '蛙式', both: 1, ideal: 1.1, w: 4.7, v: 1.6, how: '雙手在胸前合起來，再往兩邊撥開' },
+  { id: 'free', n: '自由式', ideal: 0.52, w: 7, v: 2.05, how: '兩隻手快速輪流往下划' },
 ];
 const AI = [[1.18, 1.34], [1.42, 1.62], [1.66, 1.86]];
 
@@ -43,11 +43,6 @@ function pool(st, sc, N) {
   return { cheer: v => cr.cheer(v), update(dt, t) { cr.update(dt, t); nt.offset.set(t * 0.03, t * 0.045); ct.offset.set(Math.sin(t * 0.3) * 0.08, t * 0.03); } };
 }
 
-export function swimmer(i, color) {
-  const av = new Avatar({ shirt: color, pants: color, shorts: true, socks: 0xf0b98d, trim: 0xffffff, shoes: 0xf0b98d, hair: 0x2b1d16 }), W = new THREE.Group(); av.grounded = false; W.add(av.g);
-  const cap = mesh(new THREE.SphereGeometry(0.172, 24, 16, 0, 7, 0, 1.5), shiny(color, 0.25), [0, 0.018, 0.005]); cap.rotation.x = 0.28; const st = mesh(new THREE.TorusGeometry(0.157, 0.011, 8, 30), shiny(0x14162b, 0.4), [0, 0.02, 0], false); st.rotation.x = PI / 2; av.head.add(cap, st); for (const s of [-1, 1]) { const g = mesh(new THREE.SphereGeometry(0.037, 14, 10), shiny(0x19c8ff, 0.05, { metalness: 0.6 }), [s * 0.056, 0.016, -0.135], false); g.scale.z = 0.5; av.head.add(g); } return { av, W, pp: newPose() };
-}
-
 // 划水判斷：手舉過肩再壓下去算一下；蛙式看兩手合起再撥開
 class Stroke {
   constructor(m) { this.m = m; this.up = { L: false, R: false }; this.at = { L: -9, R: -9 }; this.last = -9; this.hand = ''; this.shut = false; }
@@ -67,27 +62,30 @@ class Swim {
     const wide = [0, 1, 2, 3, 4, 5, 6, 7].slice(0, N).sort((a, b) => Math.abs(a - N / 2 + 0.6) - Math.abs(b - N / 2 + 0.6)), lanes = c.bots === H ? S.map((_, i) => wide[i * 2]) : S.length === 1 ? [2] : [2, 3, 1, 4], free = [3, 1, 4, 0, 5]; this.all = S.map((s, i) => this.add({ ...s, lane: lanes[i], color: c.colors?.[i] ?? TEAM[i] }));
     const [lo, hi] = AI[c.level]; if (c.bots !== undefined) for (let k = 0; k < bots; k++) this.all.push(this.add({ bot: 1, ai: sim, lane: bots === H ? wide[k * 2 + 1] : wide[H + k], color: c.colors[H + k], base: lo + (hi - lo) * (k + 0.5) / bots + rand(-0.04, 0.04) }));
     else if (!c.online) { const n = S.length > 1 ? 2 : 3, used = this.all.map(a => a.lane); free.filter(l => !used.includes(l)).slice(0, n).forEach((l, k) => this.all.push(this.add({ bot: 1, ai: 1, lane: l, color: [0x1f9a55, 0xf0a01f, 0x9b3fd4][k], base: lo + (hi - lo) * (k + 0.5) / n + rand(-0.04, 0.04) }))); }
-    this.me = this.all.filter(p => p.local); this.fx = new Particles(sc, 420, 0.05); this.t = 0; this.state = 'mark'; this.at = 2.2; this.go = 3.4 + c.rng() * 1.3; this.done = 0;
-    for (const p of this.me) { p.m.touchStyle = 'both'; p.stage.setFov(50); p.hud.hint('準備出發，聽到長音就揮手跳水'); }
+    this.me = this.all.filter(p => p.local); this.fx = new Particles(sc, 700, 0.03); this.wash = new Foam(sc); this.snd = c.sfx.water?.(); this.t = 0; this.state = 'mark'; this.at = 2.2; this.go = 3.8 + c.rng() * 1.1; this.done = 0;
+    for (const p of this.me) { p.m.touchStyle = 'both'; p.stage.setFov(50); p.hud.hint('準備出發，聽到長音就揮手跳水'); } c.sfx.whistle();
     const far = (p, d) => { if (!p || p.ai || p.local || !Array.isArray(d) || !d.every(Number.isFinite)) return; p.nd = d[0]; p.v = d[1]; p.want = Math.max(p.want, d[2]); p.sent = this.t; if (d[3] && !p.time) p.time = d[3]; if (!p.start && d[0] > 0) this.dive(p, 3); }; c.online?.on('st', (d, f) => far(S[f] && this.all[f], d)); c.online?.on('ai', (d, f) => { if (f === 0 && Array.isArray(d)) d.forEach((q, i) => far(this.all[H + i], q)); }); // 電腦選手由房主計算
     this.hud(true); this.all.forEach(p => this.move(p, 0)); this.me.forEach(p => this.cam(p, 1));
   }
-  add(p) { const s = swimmer(p.i ?? 3, p.color); this.sc.add(s.W); return Object.assign(p, s, { x: (p.lane - (this.N - 1) / 2) * LANE, d: 0, v: 0, phase: 0, want: 0, leg: 0, head: 0, dip: 0, start: 0, time: 0, streak: 0, best: 0, count: 0, th: 0, y: 0, key: p.local && new Stroke(p.m), splash: 0 }); }
+  add(p) { const s = swimmer(p.i ?? 3, p.color); this.sc.add(s.W); return Object.assign(p, s, { x: (p.lane - (this.N - 1) / 2) * LANE, d: 0, v: 0, phase: 0, want: 0, leg: 0, head: 0, dip: 0, start: 0, time: 0, streak: 0, best: 0, count: 0, pv: 0, kick: rand(0, 6), beat: 0, y: 0, turnT: -9, key: p.local && new Stroke(p.m), splash: 0 }); }
   get points() { return this.all[0].d; }
   times() { return this.all.map(p => p.time || Math.max(0, this.t - this.go) + (TOTAL - p.d) / Math.max(1, p.v)); }
   rank(p) { return 1 + this.all.filter(o => o !== p && (o.time ? !p.time || o.time < p.time : !p.time && o.d > p.d)).length; }
   hud(force) { for (const p of this.me) { const T = p.time || Math.max(0, this.t - this.go); const k = `${this.rank(p)}|${Math.ceil(TOTAL - p.d)}|${T.toFixed(1)}`; if (k === p.hk && !force) continue; p.hk = k; p.hud.score([{ k: '名次', v: this.rank(p), s: `/${this.all.length}` }, { k: '剩下', v: Math.max(0, Math.ceil(TOTAL - p.d)), s: '公尺' }, { k: '時間', v: T.toFixed(1), s: '秒' }]); p.hud.progress(p.d / TOTAL); } }
   dive(p, v) { p.start = this.t; p.v = v; p.dip = 1; this.c.sfx.whoosh(); }
-  foam(p, n, s, dx = 0, dz = 0) { this.fx.burst(V(p.x + dx, 0.05, p.W.position.z + dz), n, [0xffffff, 0xd8f6ff, 0xa8e6fb], s, { up: s * 0.9, life: 0.55, size: 0.9 }); }
+  pause() { this.snd?.set(0); }
+  dispose() { this.snd?.stop(); this.snd = null; }
+  /** 水花：往上噴的水滴，加上留在水面的白沫 */
+  foam(p, n, s, x = p.x, z = p.W.position.z, size = 0.5 + n * 0.03, a = 0.7) { this.fx.burst(V(x, 0.04, z), n, [0xffffff, 0xe6faff, 0xbdeefc], s, { up: s * 1.1, life: 0.5, size: 1 }); this.wash.add(x, z, size, 0.8 + size * 0.3, a); }
 
   update(dt) {
     const { sfx } = this.c, t = this.t += dt;
-    if (this.state === 'mark' && t > this.at) { this.state = 'set'; sfx.beep(false); this.me.forEach(p => p.hud.toast('預備', '', '')); }
+    if (this.state === 'mark' && t > this.at) { this.state = 'set'; this.me.forEach(p => p.hud.toast('各就各位', '', '')); }
     if (this.state === 'set') for (const p of this.me) for (const e of p.m.events) if (e.type === 'swing' && !p.early && t < this.go) { p.early = true; p.hud.toast('偷跑', '晚半秒出發', 'bad'); }
-    if (this.state === 'set' && t >= this.go) { this.state = 'race'; sfx.beep(true); this.place.cheer(1.5); this.me.forEach(p => { p.hud.hint(p.m.mode === 'touch' ? '手指上下滑動划水' : STYLE[0].how); if (!p.early) p.hud.toast('出發', '', 'good'); }); }
+    if (this.state === 'set' && t >= this.go) { this.state = 'race'; sfx.horn(); this.place.cheer(1.5); this.me.forEach(p => { p.hud.hint(p.m.mode === 'touch' ? '手指上下滑動划水' : STYLE[0].how); if (!p.early) p.hud.toast('出發', '', 'good'); }); }
     if (this.state === 'race' || this.state === 'end') for (const p of this.all) this.swim(p, dt, t);
     else this.all.forEach(p => this.move(p, dt));
-    this.hud(); this.fx.update(dt); this.place.update(dt, t); this.me.forEach(p => this.cam(p, dt));
+    this.hud(); this.fx.update(dt); this.wash.update(dt); const me = this.me.filter(p => p.start && !p.time); this.snd?.set(me.length ? Math.max(...me.map(p => p.v)) / 2.4 : 0, me.some(p => p.dip > 0.4)); this.place.update(dt, t); this.me.forEach(p => this.cam(p, dt));
     const on = this.c.online; if (on && t > (this.tx || 0)) { this.tx = t + 0.08; const pack = p => [p.d, p.v, p.want, p.time].map(v => Math.round(v * 1000) / 1000), ai = this.all.filter(p => p.ai); on.send('st', pack(this.me[0])); if (ai.length) on.send('ai', ai.map(pack)); }
     const fin = this.me.every(p => p.time); if (fin && !this.at2) this.at2 = t + 2.4; if (this.at2 && t > this.at2 && this.state !== 'end') { this.state = 'end'; this.finish(); }
   }
@@ -103,37 +101,46 @@ class Swim {
     else if (p.local) {
       const k = !p.time && p.key.update(t, s); p.v = Math.max(p.time ? 0 : 0.28, p.v - (p.v - 0.3) * drag * dt);
       if (k) {
-        const r = k.gap / s.ideal, fast = r < 0.55, ok = r > 0.7 && r < 1.45; p.count++; p.streak = ok ? p.streak + 1 : fast ? 0 : Math.max(0, p.streak - 1); p.best = Math.max(p.best, p.streak); p.want = Math.ceil((p.want + 0.01) / PI) * PI + (s.both ? PI : 0);
-        p.v += drag * (s.v - 0.3) * s.ideal * Math.min(1, r) * (fast ? 0.55 : 1) * (1 + Math.min(12, p.streak) * 0.018); p.v = Math.min(p.v, 3.4); sfx.splash(0.35 + (s.both ? 0.35 : 0)); this.foam(p, s.both ? 14 : 8, 1.9, k.hand === 'L' ? -0.35 : k.hand === 'R' ? 0.35 : 0, (p.leg % 2 ? 1 : -1) * 0.7);
+        const r = k.gap / s.ideal, fast = r < 0.55, ok = r > 0.7 && r < 1.45; p.count++; p.streak = ok ? p.streak + 1 : fast ? 0 : Math.max(0, p.streak - 1); p.best = Math.max(p.best, p.streak); this.pull(p, s, k.hand);
+        p.v += drag * (s.v - 0.3) * s.ideal * Math.min(1, r) * (fast ? 0.55 : 1) * (1 + Math.min(12, p.streak) * 0.018); p.v = Math.min(p.v, 3.4); sfx.stroke(s.both ? 0.8 : 0.45);
         if (p.streak > 0 && p.streak % 8 === 0) { p.hud.toast('節奏很好', `連續 ${p.streak} 下`, 'good'); sfx.gate(); } else if (fast) { p.rush = (p.rush || 0) + 1; if (p.rush === 4) { p.rush = 0; p.hud.toast('太急了', '划大一點，穩穩來', ''); } }
       }
     } else if (p.nd !== undefined) { p.nd += p.v * dt; p.d += (p.nd - p.d) * (1 - Math.exp(-8 * dt)); }
     if (p.local || p.ai) p.d += p.v * dt;
     // 轉身
     const wall = (p.leg + 1) * LEN, left = wall - p.d; if (p.local && p.leg < 3 && left < 3.2 && left > 0) { if (!p.warn) { p.warn = true; p.hud.toast('蹲下轉身', '', ''); sfx.tick(); } if (p.m.crouch > 0.4) p.duck = true; }
-    if (p.d >= wall && p.leg < 3) { p.leg++; p.turnT = t; p.dip = 1; p.head += PI; this.foam(p, 26, 2.8); sfx.splash(1); if (p.local || p.ai) p.v = p.duck || p.ai ? 3 : 2; if (p.local) { p.turns = (p.turns || 0) + (p.duck ? 1 : 0); const n = STYLE[p.leg]; p.hud.toast(n.n, p.duck ? '轉身漂亮' : '', p.duck ? 'good' : ''); p.hud.hint(p.m.mode === 'touch' ? '手指上下滑動划水' : n.how); p.warn = p.duck = false; p.key.hand = ''; p.key.shut = false; } }
+    if (p.d >= wall && p.leg < 3) { p.leg++; p.turnT = t; p.dip = 1.25; p.head += PI; p.want = Math.ceil(p.want / PI / 2 - 0.01) * PI * 2; this.foam(p, 26, 2.8); if (p.local) sfx.plunge(0.6); if (p.local || p.ai) p.v = p.duck || p.ai ? 3 : 2; if (p.local) { p.turns = (p.turns || 0) + (p.duck ? 1 : 0); const n = STYLE[p.leg]; p.hud.toast(n.n, p.duck ? '轉身漂亮' : '', p.duck ? 'good' : ''); p.hud.hint(p.m.mode === 'touch' ? '手指上下滑動划水' : n.how); p.warn = p.duck = false; p.key.hand = ''; p.key.shut = false; } }
     if (p.d >= TOTAL && !p.time && (p.local || p.ai)) { p.time = Math.max(0.1, since); p.v = 0; p.d = TOTAL; this.foam(p, 40, 3); if (p.local) { const r = this.rank(p); p.hud.hint(''); p.hud.toast(r === 1 ? '第一名' : `第 ${r} 名`, `${p.time.toFixed(2)} 秒`, r === 1 ? 'good' : ''); sfx.gate(); this.place.cheer(1.6); } }
-    p.d = Math.min(p.d, TOTAL); this.move(p, dt); p.splash -= dt; if (p.splash < 0 && p.v > 0.5 && p.dip < 0.3) { p.splash = 0.09; this.foam(p, 2, 1.1, rand(-0.1, 0.1), (p.leg % 2 ? -1 : 1) * 0.85); }
+    if (p.time && !p.end) { p.end = t; p.won = !this.all.some(o => o !== p && o.time && o.time < p.time); }
+    p.d = Math.min(p.d, TOTAL); this.move(p, dt);
   }
+  /** 划一下：輪流划的泳式讓畫面上划水的手跟玩家同一隻，兩手一起的划滿一圈 */
+  pull(p, s, hand) { const n = Math.round(p.want / PI); if (s.both) p.want = (Math.floor(p.want / PI / 2 + 0.01) + 1) * PI * 2; else p.want = (n + (n % 2 === (hand === 'R' ? 0 : 1) ? 1 : 2)) * PI; }
+  /** 畫面上離起點牆多遠：靠牆時留出手長，蹬牆時從腳貼牆開始 */
+  along(p, t) { const u = p.d - p.leg * LEN, left = LEN - u, q = t - p.turnT; let x = left < 3 ? LEN - 0.97 - left * 0.677 : u; if (p.leg && u < 6) { const k = ease((q - 0.3) / 0.55); x = 0.97 - 0.5 * ease(q / 0.3); x += (Math.max(u, x) - x) * k; } return x; }
   // 位置與動作
   move(p, dt) {
-    const t = this.t, W = p.W, s = STYLE[Math.min(3, p.leg)], q = p.start ? t - p.start : -1, z = p.leg % 2 ? -LEN + (p.d - p.leg * LEN) : -(p.d - p.leg * LEN); p.phase += (p.want - p.phase) * (1 - Math.exp(-7 * dt)); p.dip = Math.max(0, p.dip - dt * 0.75);
-    const a = p.phase, e = p.av.g; let tilt = -PI / 2, roll = 0, hr, hl, st = 0.1, sl = 0, sr = 0, cr = 0;
-    if (q < 0) { const g = this.state === 'set' || this.state === 'race' ? 1 : 0; tilt = -0.25 * g; hr = g ? [0.12, -0.05, -0.42] : [0.25, 0, -0.1]; hl = [-hr[0], hr[1], hr[2]]; cr = g * 0.7; W.position.set(p.x, 1.62 - cr * 0.24, 0.62); }
-    else {
-      const j = clamp(q / 0.62, 0, 1), fly = j < 1; W.position.set(p.x, fly ? 1.5 * (1 - j) + Math.sin(j * PI) * 0.75 - 0.12 * j : -0.1 - Math.sin(Math.min(1, p.dip * 1.1) * PI) * 0.45 + Math.sin(t * 5 + p.lane) * 0.02, fly ? 0.6 - j * 1.6 + Math.min(0, z) * j : Math.min(z - (p.leg ? 0 : Math.max(0, 1 - q) * 0), -0.2)); if (!fly && !p.wet) { p.wet = true; this.foam(p, 34, 3.4); this.c.sfx.splash(1); } tilt = fly ? -0.25 - j * 1.6 : -PI / 2; const up = V(0.05, 1.05, -0.05);
-      if (fly || p.dip > 0.45) { hr = [0.05, 1.04, -0.05]; hl = [-0.05, 1.04, -0.05]; sl = Math.sin(t * 14) * 0.08; sr = sl; }
-      else if (p.time) { hr = [0.35, 1, -0.05 + Math.sin(t * 9) * 0.1]; hl = [-0.35, 0.3, -0.2]; tilt = -0.5; W.position.y = -0.55; }
-      else {
-        const arm = (k, sx, back) => [sx * (0.2 + Math.abs(Math.sin(k)) * 0.12), 0.5 + Math.cos(k) * 0.52, (back ? 1 : -1) * Math.sin(k) * 0.5], kick = Math.sin(t * 17) * 0.13;
-        if (s.id === 'free') { hr = arm(a, 1); hl = arm(a + PI, -1); roll = Math.sin(a) * 0.38; sl = kick; sr = -kick; }
-        else if (s.id === 'back') { hr = arm(a, 1, true); hl = arm(a + PI, -1, true); roll = PI + Math.sin(a) * 0.3; sl = kick; sr = -kick; }
-        else if (s.id === 'fly') { hr = arm(a, 1); hl = arm(a, -1); sl = sr = Math.sin(a * 2) * 0.24; W.position.y += Math.max(0, -Math.sin(a)) * 0.16; tilt += Math.sin(a) * 0.16; }
-        else { const k = (1 - Math.cos(a)) / 2; hr = k < 0.5 ? [0.06 + k * 0.9, 1.02 - k * 0.5, -0.12] : [0.51 - (k - 0.5) * 0.9, 0.77 - (k - 0.5) * 0.5, -0.2]; hl = [-hr[0], hr[1], hr[2]]; st = 0.12 + Math.max(0, Math.sin(a)) * 0.34; cr = k * 0.35; tilt += k * 0.16; W.position.y += k * 0.09; }
-      }
-      if (p.leg) W.position.z = clamp(z, -LEN + 0.35, -0.35);
-    }
-    makePose(p.pp, { hr, hl, stance: st, stepL: sl, stepR: sr, crouch: cr }); p.av.pose(p.pp); e.rotation.set(tilt, roll, 0); e.position.set(0, -0.9, 0).applyEuler(e.rotation); p.th = damp(p.th, p.head, 6, dt); W.rotation.y = p.th;
+    const t = this.t, W = p.W, s = STYLE[Math.min(3, p.leg)], q = p.start ? t - p.start : -1, side = p.leg % 2 ? 1 : -1; p.kick += dt * (p.time ? 9 : 9 + Math.min(3, p.v) * 4.5); W.position.x = p.x;
+    if (q < 0) { const on = this.state === 'set' || this.state === 'race'; W.position.z = 0.62; perform(p, t, on ? 'set' : 'stand', [], 0.5); W.rotation.y = 0; return; }
+    if (q < 0.62) { const j = q / 0.62; W.position.z = 0.6 - j * 1.6 - p.d * j; p.y = perform(p, t, 'leap', [0, 0, j], 0.24).lift; return; }
+    if (!p.wet) { p.wet = true; p.dip = 1; const z = W.position.z; this.foam(p, 46, 3.6, p.x, z - 0.5, 1.7); this.foam(p, 24, 2.4, p.x, z + 0.3, 1.3); if (p.local) this.c.sfx.plunge(1); }
+    // 划手的相位用彈簧追，划一下會先加速再慢慢滑行；水下時先不划
+    p.dip = Math.max(0, p.dip - dt * 0.75); const under = p.dip > 0.35 && !p.time, tq = t - p.turnT; if (!under) { p.pv += (s.w * s.w * (p.want - p.phase) - 2 * s.w * p.pv) * dt; p.phase += p.pv * dt; } else { p.pv = 0; if (p.want - p.phase > PI * 2) p.phase += PI * 2; }
+    let F; if (p.time) F = (t - p.end) < 0.45 ? perform(p, t, 'stream', [0, p.kick * 0.4, 0.05], 0.25) : perform(p, t, 'done', [0, p.kick, p.won], 0.45);
+    else if (tq < 0.34) F = perform(p, t, 'tuck', [], 0.2);
+    else if (under) F = perform(p, t, 'stream', [0, p.kick, Math.cos(Math.min(1, p.dip) * PI) * 0.26], 0.24);
+    else F = perform(p, t, s.id, [p.phase, p.kick], 0.4);
+    const deep = under ? Math.sin(Math.min(1, p.dip) * PI) * 0.5 : 0; p.y += (F.lift - deep + Math.sin(t * 2.3 + p.lane) * 0.012 - p.y) * (1 - Math.exp(-11 * dt)); W.position.y = p.y;
+    const x = this.along(p, t); W.position.z = side < 0 ? -x : -LEN + x; if (!p.leg) W.position.z -= Math.max(0, 1 - (q - 0.62) * 0.7); // 跳水往前飛的一公尺慢慢還回去
+    const spin = p.leg ? ease(tq / 0.42) : 1; p.wave = p.time ? ease(((t - p.end) - 0.4) / 0.7) : 0; W.rotation.y = p.head - PI * (1 - spin) + PI * p.wave;
+    if (!p.time) this.wake(p, dt, s, under); p.last = p.phase;
+  }
+  /** 手入水、踢水、身體推水留下的水花 */
+  wake(p, dt, s, under) {
+    const o = V(0, 0, 0), beat = Math.floor((p.phase + 0.25) / PI); if (under) { p.beat = beat; return; }
+    if (beat !== p.beat) { p.beat = beat; const even = beat % 2 === 0; if (s.id === 'breast') { if (!even) { this.foam(p, 6, 1, p.x, p.W.position.z, 0.9); } } else for (const h of s.id === 'fly' ? (even ? [15, 16] : []) : [even ? 16 : 15]) { p.av.world(h, o); this.foam(p, s.id === 'fly' ? 12 : 9, 1.5, o.x, o.z, 0.55); } }
+    p.splash -= dt * Math.min(1.4, p.v); if (p.splash > 0) return; p.splash = 0.07; p.av.world(p.kick % 6.28 < 3.14 ? 27 : 28, o); const y = o.y, hard = s.id === 'free' || s.id === 'back';
+    if (y > -0.22 && s.id !== 'breast') this.foam(p, hard ? 4 : 3, hard ? 1.25 : 0.9, o.x + rand(-0.05, 0.05), o.z, hard ? 0.42 : 0.34, 0.5); else this.wash.add(o.x, o.z, 0.4, 0.8, 0.22); p.av.world(12, o); this.wash.add(p.x + (Math.random() < 0.5 ? -1 : 1) * rand(0.24, 0.34), o.z, 0.34, 0.9, 0.3);
   }
   cam(p, dt) {
     const cam = p.stage.camera, h = p.ch = damp(p.ch ?? 0, p.head, 2.6, dt), W = p.W.position, dx = -Math.sin(h), dz = -Math.cos(h), pre = p.start ? 0 : 1; p.cz = p.cz === undefined ? W.z : damp(p.cz, W.z, 9, dt); p.zoom = damp(p.zoom ?? 1, pre, 2.2, dt);

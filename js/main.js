@@ -51,6 +51,7 @@ motion.bindTouch($('#stage'));
 // ---------- 畫面切換 ----------
 let screenAt = 0;
 function show(s) {
+  if (s !== 'result') sfx.hush();
   app.screen = s; screenAt = performance.now() / 1000; document.body.dataset.screen = s; hold = 0; dwell = { el: null, t: 0 };
   $$('.screen').forEach(e => { e.hidden = !e.dataset.on.split(' ').includes(s); });
   (s === 'setup' ? $('#slot') : $('#pip')).append(cam); (s === 'hub' ? $('#hub header') : document.body).append($('#room')); roomUi();
@@ -131,15 +132,25 @@ function go(tap) {
   const r = app.room; if (!r) { countdown(); return; } if (!['setup', 'result'].includes(app.screen)) return; const on = !(tap && app.ready.has(r.me)); if (on === app.ready.has(r.me)) return; sfx.select();
   app.loaded.then(m => { if (!m) { note('遊戲下載失敗，請檢查網路'); return; } app.ready[on ? 'add' : 'delete'](r.me); r.send('ready', on ? 1 : 0); roomUi(); tryStart(); });
 }
+/** 倒數畫面上的對戰組合：名牌顏色跟比賽裡一樣 */
+function card(g, mode, M) {
+  const chip = (t, c) => `<span class="${c}">${t}</span>`, vs = (a, b) => `${a.join('')}<em>對</em>${b.join('')}`, k = kind(g), cpu = chip(k === 'rally' ? '電腦' : CPU, 'cpu');
+  if (M) { const l = M.order.map((i, n) => chip(NAMES[n] + (mine(i) ? '（你）' : ''), `t${n}`)), side = s => l.filter((_, n) => n % 2 === s); return mode === 'coop' ? vs(l, [cpu]) : mode === 'team' ? vs(side(0), side(1)) : l.length === 2 ? vs([l[0]], [l[1]]) : l.join(''); }
+  const l = SIDES.map((t, n) => chip(t, `t${n}`)); if (app.players === 2) return mode === 'coop' ? vs(l, [cpu]) : vs([l[0]], [l[1]]); return g.net === 'duel' ? vs([chip('你', 't0')], [chip('電腦', 'cpu')]) : '';
+}
 async function countdown(net) {
   if (!net && app.screen !== 'setup' && app.screen !== 'result') return;
   const id = ++counting, g = app.def; show('count'); const el = $('#num');
-  lock(); if (!net) app.kind = modeNow(g);
+  lock(); if (!net) app.kind = modeNow(g); const mode = net ? net.mode : app.kind;
+  $('#count').dataset.game = g.id; $('#cName').textContent = g.name; $('#cMeta').textContent = `${g.tag}　${LEVELS[net ? net.level : app.level]}`; $('#cTeams').innerHTML = card(g, mode, net);
   const loading = import(`./games/${g.id}.js`);
-  for (const n of [3, 2, 1]) { el.textContent = n; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; sfx.tick(); await new Promise(r => setTimeout(r, 750)); if (id !== counting || app.screen !== 'count') return; }
+  const step = async (t, ms) => { el.textContent = t; const d = $('#dial'); d.className = ''; void d.offsetWidth; d.className = t > 0 ? 'run' : 'go'; await new Promise(r => setTimeout(r, ms)); return id === counting && app.screen === 'count'; };
+  for (const n of [3, 2, 1]) { sfx.count(); if (!await step(n, 1000)) return; }
   let mod; try { mod = await loading; } catch (e) { console.error(e); note('遊戲下載失敗，請檢查網路'); enterHub(); return; }
   if (id !== counting) return;
-  sfx.go(); motion.calibrate(); if (net) startOnline(mod, g, net); else startGame(mod, g);
+  // 競速類進場後還有自己的發令，這裡只請選手就位
+  sfx.start(); if (!await step(kind(g) === 'pack' ? '就位' : '開始', 650)) return;
+  motion.calibrate(); if (net) startOnline(mod, g, net); else startGame(mod, g);
 }
 
 // ---------- 遊戲 ----------
@@ -191,14 +202,14 @@ function finish(r, g, level) {
     const all = store.get('best', {}), key = `${g.key || g.id}.${level}`, best = r.score > (all[key] || 0) && r.score > 0; if (best) { all[key] = r.score; store.set('best', all); }
     $('#rTitle').textContent = r.title; $('#rScore').textContent = r.score; $('#rBest').textContent = best ? `${g.name}新紀錄` : `${g.name}最高 ${all[key] || 0}`; $('#rStats').innerHTML = stats(r.stats);
   }
-  $('#rHint').hidden = motion.mode === 'touch'; huds.forEach(h => h.hint('')); app.games.forEach(x => x.dispose?.()); show('result'); duo || r.win ? sfx.fanfare() : sfx.whistle(); if (duo || r.win) confetti(); unlockWake();
+  $('#rHint').hidden = motion.mode === 'touch'; huds.forEach(h => h.hint('')); app.games.forEach(x => x.dispose?.()); show('result'); applaud(duo ? (r.win < 0 ? 0 : 1) : r.win ? 1 : -1); unlockWake();
 }
 /** 兩隊的結果；us = 自己在哪一隊 */
 function teamResult(T, g, us) {
   const key = app.match ? `${app.match.mode}${app.match.order}` : app.kind; if (key !== app.twKey) { app.twKey = key; app.tw = [0, 0]; } if (T.win >= 0) app.tw[T.win]++; const [a, b] = T.sides, won = T.win === us; $('#rOne').hidden = true; $('#rDuo').hidden = false; $('#rDuo').style.setProperty('--n', 2); $('#result').dataset.game = g.id;
   $('#rTitle').textContent = T.win < 0 ? '平手' : won ? '你們贏了' : `${T.sides[T.win].name}獲勝`;
   $('#rDuo').innerHTML = T.sides.map((s, i) => `<article class="team ${b.name === CPU && i ? 'cpu' : `t${i}`}${T.win === i ? ' won' : ''}"><h3>${s.name}</h3><p>${esc(s.show)}</p><dl>${stats(s.rows)}</dl></article>`).join('');
-  $('#rBest').textContent = `${T.note}　累計 ${a.name} ${app.tw[0]} 勝、${b.name} ${app.tw[1]} 勝`; $('#rHint').hidden = motion.mode === 'touch' && !app.room; $('#team').hidden = true; huds.forEach(h => h.hint('')); app.games.forEach(x => x.dispose?.()); show('result'); won || T.win < 0 ? sfx.fanfare() : sfx.whistle(); if (won) confetti(); unlockWake();
+  $('#rBest').textContent = `${T.note}　累計 ${a.name} ${app.tw[0]} 勝、${b.name} ${app.tw[1]} 勝`; $('#rHint').hidden = motion.mode === 'touch' && !app.room; $('#team').hidden = true; huds.forEach(h => h.hint('')); app.games.forEach(x => x.dispose?.()); show('result'); applaud(won ? 1 : T.win < 0 ? 0 : -1); unlockWake();
 }
 /** 比賽中的兩隊比分。隔網球類的比分本來就在上面，不用再顯示 */
 let teamAt = 0;
@@ -213,6 +224,8 @@ function teamHud(t) {
   }
   const [a, b] = v.map(x => Math.max(0, Math.round(x))), nm = mode === 'coop' ? ['你們', CPU] : ['紅隊', '藍隊'], h = `<span>${nm[0]}</span><b class="${a > b ? 'up' : ''}">${a}${unit}</b><i>比</i><b class="${b > a ? 'up' : ''}">${b}${unit}</b><span>${nm[1]}</span>`; if (el.innerHTML !== h) el.innerHTML = h; el.className = mode; el.hidden = false;
 }
+/** 比賽結果的聲音：1 贏了，號角、全場歡呼和彩帶；0 平手，小聲一點；-1 輸了，只吹哨 */
+function applaud(r) { if (r < 0) { sfx.whistle(); return; } sfx.fanfare(); sfx.cheer(r ? 1 : 0.4); if (r) confetti(); }
 // 勝利彩帶
 function confetti() { const c = $('#confetti'), col = ['#ffd21f', '#ff5a36', '#3dff7c', '#19c8ff', '#ff6fa8', '#fff']; c.innerHTML = Array.from({ length: 70 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${col[i % 6]};animation-delay:${Math.random() * 1.2}s;animation-duration:${2.4 + Math.random() * 2}s;--x:${(Math.random() - 0.5) * 30}vw;--r:${Math.random() * 1400 - 700}deg"></i>`).join(''); }
 $('#again').onclick = () => { if (app.room) go(true); else { sfx.select(); countdown(); } };
@@ -315,7 +328,7 @@ function settle() {
   if (g.net === 'duel') win = [0, 1].includes(M.out[0]?.win) ? M.out[0].win : -1; else { list = [...seats].sort((a, b) => val(b) - val(a)); if (list.length < 2 || val(list[0]) !== val(list[1])) win = list[0]; }
   if (win >= 0) app.wins[M.order[win]] = (app.wins[M.order[win]] || 0) + 1; $('#rOne').hidden = true; $('#rDuo').hidden = false; $('#rDuo').style.setProperty('--n', list.length); $('#result').dataset.game = g.id; $('#rTitle').textContent = win < 0 ? '平手' : win === M.me ? '你贏了' : `${NAMES[win]}獲勝`;
   $('#rDuo').innerHTML = list.map((k, n) => { const o = M.out[k]; return `<article class="t${k}${win === k ? ' won' : ''}"><h3>${g.net === 'duel' ? '' : `第 ${n + 1} 名 `}${NAMES[k]}${k === M.me ? '（你）' : ''}</h3><p>${esc(o.show ?? o.score)}</p><dl>${stats((Array.isArray(o.stats) ? o.stats : []).filter(Array.isArray).slice(0, 4))}</dl></article>`; }).join('');
-  $('#rBest').textContent = `累計 ${M.order.map((i, k) => `${NAMES[k]} ${app.wins[i] || 0} 勝`).join('、')}`; app.games.forEach(x => x.dispose?.()); huds.forEach(h => h.hint('')); app.ready.clear(); app.room.busy = false; const won = win === M.me; app.match = null; show('result'); won || win < 0 ? sfx.fanfare() : sfx.gate(); if (won) confetti(); unlockWake();
+  $('#rBest').textContent = `累計 ${M.order.map((i, k) => `${NAMES[k]} ${app.wins[i] || 0} 勝`).join('、')}`; app.games.forEach(x => x.dispose?.()); huds.forEach(h => h.hint('')); app.ready.clear(); app.room.busy = false; const won = win === M.me; app.match = null; show('result'); applaud(won ? 1 : win < 0 ? 0 : -1); unlockWake();
 }
 
 // ---------- 鏡頭小窗與骨架 ----------
