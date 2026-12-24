@@ -63,7 +63,7 @@ class Swim {
     const [lo, hi] = AI[c.level]; if (c.bots !== undefined) for (let k = 0; k < bots; k++) this.all.push(this.add({ bot: 1, ai: sim, lane: bots === H ? wide[k * 2 + 1] : wide[H + k], color: c.colors[H + k], base: lo + (hi - lo) * (k + 0.5) / bots + rand(-0.04, 0.04) }));
     else if (!c.online) { const n = S.length > 1 ? 2 : 3, used = this.all.map(a => a.lane); free.filter(l => !used.includes(l)).slice(0, n).forEach((l, k) => this.all.push(this.add({ bot: 1, ai: 1, lane: l, color: [0x1f9a55, 0xf0a01f, 0x9b3fd4][k], base: lo + (hi - lo) * (k + 0.5) / n + rand(-0.04, 0.04) }))); }
     this.me = this.all.filter(p => p.local); this.fx = new Particles(sc, 700, 0.03); this.wash = new Foam(sc); this.snd = c.sfx.water?.(); this.t = 0; this.state = 'mark'; this.at = 2.2; this.go = 3.8 + c.rng() * 1.1; this.done = 0;
-    for (const p of this.me) { p.m.touchStyle = 'both'; p.stage.setFov(50); p.hud.hint('準備出發，聽到長音就揮手跳水'); } c.sfx.whistle();
+    for (const p of this.me) { p.m.touchStyle = 'both'; p.stage.setFov(50); p.hud.hint('準備出發，聽到長哨聲就揮手跳水'); } for (const at of [0.3, 0.65, 1]) c.sfx.whistle(0.2, at); // 三聲短哨請選手上台，「各就各位」之後停一下，長哨出發
     const far = (p, d) => { if (!p || p.ai || p.local || !Array.isArray(d) || !d.every(Number.isFinite)) return; p.nd = d[0]; p.v = d[1]; p.want = Math.max(p.want, d[2]); p.sent = this.t; if (d[3] && !p.time) p.time = d[3]; if (!p.start && d[0] > 0) this.dive(p, 3); }; c.online?.on('st', (d, f) => far(S[f] && this.all[f], d)); c.online?.on('ai', (d, f) => { if (f === 0 && Array.isArray(d)) d.forEach((q, i) => far(this.all[H + i], q)); }); // 電腦選手由房主計算
     this.hud(true); this.all.forEach(p => this.move(p, 0)); this.me.forEach(p => this.cam(p, 1));
   }
@@ -82,7 +82,7 @@ class Swim {
     const { sfx } = this.c, t = this.t += dt;
     if (this.state === 'mark' && t > this.at) { this.state = 'set'; this.me.forEach(p => p.hud.toast('各就各位', '', '')); }
     if (this.state === 'set') for (const p of this.me) for (const e of p.m.events) if (e.type === 'swing' && !p.early && t < this.go) { p.early = true; p.hud.toast('偷跑', '晚半秒出發', 'bad'); }
-    if (this.state === 'set' && t >= this.go) { this.state = 'race'; sfx.horn(); this.place.cheer(1.5); this.me.forEach(p => { p.hud.hint(p.m.mode === 'touch' ? '手指上下滑動划水' : STYLE[0].how); if (!p.early) p.hud.toast('出發', '', 'good'); }); }
+    if (this.state === 'set' && t >= this.go) { this.state = 'race'; sfx.whistle(1.1); this.place.cheer(1.5); this.me.forEach(p => { p.hud.hint(p.m.mode === 'touch' ? '手指上下滑動划水' : STYLE[0].how); if (!p.early) p.hud.toast('出發', '', 'good'); }); }
     if (this.state === 'race' || this.state === 'end') for (const p of this.all) this.swim(p, dt, t);
     else this.all.forEach(p => this.move(p, dt));
     this.hud(); this.fx.update(dt); this.wash.update(dt); const me = this.me.filter(p => p.start && !p.time); this.snd?.set(me.length ? Math.max(...me.map(p => p.v)) / 2.4 : 0, me.some(p => p.dip > 0.4)); this.place.update(dt, t); this.me.forEach(p => this.cam(p, dt));

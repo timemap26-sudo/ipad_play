@@ -96,7 +96,13 @@ export const sfx = {
   gate: () => { tone(880, 880, 0.08, { type: 'triangle', vol: 0.25 }); tone(1320, 1320, 0.14, { type: 'triangle', vol: 0.25, at: 0.07 }); },
   bad: () => tone(260, 120, 0.3, { type: 'sawtooth', vol: 0.16 }),
   crash: () => { noise(0.45, { type: 'lowpass', f: 1600, f1: 200, vol: 0.7 }); tone(120, 50, 0.25, { vol: 0.5 }); },
-  whistle: () => { for (let i = 0; i < 6; i++) tone(2300 + (i % 2) * 160, 2300, 0.07, { type: 'square', vol: 0.07, at: i * 0.05 }); },
+  /** 裁判哨：兩個很近的高音打架，加上哨子裡的小球讓聲音快速抖動。dur = 吹多久，at = 幾秒後吹 */
+  whistle(dur = 0.4, at = 0) {
+    if (!ac) return; const t = ac.currentTime + at, g = ac.createGain(), pea = ac.createOscillator(), wob = ac.createGain(), amp = ac.createGain(), trem = ac.createGain(); pea.frequency.value = 38; wob.gain.value = 70; trem.gain.value = 0.35; amp.gain.value = 0.65; pea.connect(wob); pea.connect(trem); trem.connect(amp.gain);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.02); g.gain.setValueAtTime(1, t + dur - 0.05); g.gain.linearRampToValueAtTime(0, t + dur); amp.connect(g); g.connect(out);
+    for (const [f, v] of [[2850, 0.13], [3080, 0.1], [5800, 0.025]]) { const o = ac.createOscillator(), k = ac.createGain(); o.frequency.setValueAtTime(f * 0.9, t); o.frequency.linearRampToValueAtTime(f, t + 0.04); o.frequency.setValueAtTime(f, t + dur - 0.05); o.frequency.linearRampToValueAtTime(f * 0.88, t + dur); k.gain.value = v; wob.connect(o.frequency); o.connect(k); k.connect(amp); o.start(t); o.stop(t + dur); }
+    pea.start(t); pea.stop(t + dur); noise(dur, { f: 3200, q: 1.5, vol: 0.06, at, attack: 0.02 });
+  },
   bell: () => [0, 0.28].forEach(at => { tone(1480, 1470, 0.7, { type: 'triangle', vol: 0.35, at }); tone(2210, 2200, 0.5, { vol: 0.15, at }); }),
   aww: () => tone(330, 200, 0.35, { type: 'triangle', vol: 0.2, attack: 0.02 }),
   gun: () => { noise(0.16, { type: 'lowpass', f: 3800, f1: 300, vol: 0.6 }); tone(170, 50, 0.12, { vol: 0.45 }); },
@@ -120,15 +126,11 @@ export const sfx = {
   /** 全場歡呼：1 = 贏了，小一點用在平手 */
   cheer(v = 1) { sfx.hush(); if (crowdBuf) cheering = play(crowdBuf, v); else noise(2.6 * v + 0.6, { f: 700, f1: 1100, q: 0.6, vol: 0.6 * v, attack: 0.3 }); },
   hush() { if (!cheering) return; const { s, g } = cheering, t = ac.currentTime; cheering = null; g.gain.setTargetAtTime(0, t, 0.12); s.stop(t + 0.8); },
-  /** 開賽倒數：每一秒同一個短音配定音鼓，開始時換成高八度的長音 */
-  count: () => { for (const [k, v] of [[1, 0.3], [2, 0.1], [3, 0.05]]) tone(523 * k, 523 * k, 0.34, { vol: v }); tone(98, 62, 0.4, { vol: 0.55 }); },
-  start: () => { for (const [k, v] of [[1, 0.3], [2, 0.14], [1.5, 0.12], [3, 0.05]]) tone(1046 * k, 1046 * k, 1.1, { vol: v, attack: 0.01 }); tone(98, 49, 0.9, { vol: 0.7 }); },
-  /** 游泳比賽的電子發令聲 */
-  horn: () => { for (const [f, v] of [[784, 0.16], [788, 0.12], [1568, 0.07], [2352, 0.035]]) tone(f, f, 0.85, { type: 'square', vol: v, attack: 0.012 }); },
   dribble: () => { tone(130, 62, 0.11, { vol: 0.6 }); noise(0.03, { f: 500, vol: 0.2 }); },
   swish: () => { noise(0.28, { f: 3400, f1: 1500, q: 0.9, vol: 0.45, attack: 0.03 }); tone(990, 990, 0.1, { type: 'triangle', vol: 0.16, at: 0.1 }); },
   rim: () => { tone(520, 500, 0.28, { type: 'triangle', vol: 0.32 }); tone(1290, 1270, 0.16, { vol: 0.14 }); },
-  beep: (go) => tone(go ? 1040 : 520, go ? 1040 : 520, go ? 0.6 : 0.2, { type: 'square', vol: 0.12 }),
+  /** 賽車燈號：每亮一個燈一聲短音配定音鼓，起跑時換成高八度的長音 */
+  beep: go => { const f = go ? 1046 : 523, d = go ? 1.1 : 0.34; for (const [k, v] of [[1, 0.3], [2, 0.12], [3, 0.05]]) tone(f * k, f * k, d, { vol: v, attack: 0.008 }); tone(98, go ? 49 : 62, go ? 0.9 : 0.4, { vol: go ? 0.7 : 0.5 }); },
   kiai: () => { tone(420, 620, 0.16, { type: 'sawtooth', vol: 0.12, attack: 0.02 }); noise(0.12, { f: 1400, vol: 0.1 }); },
   fanfare: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, f, i === 5 ? 0.6 : 0.16, { type: 'triangle', vol: 0.3, at: i * 0.13 })),
 };
