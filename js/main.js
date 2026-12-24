@@ -109,11 +109,11 @@ function finish(r, g, level) {
   if (app.screen !== 'play') return;
   const all = store.get('best', {}), key = `${g.id}.${level}${g.duo && app.players === 2 ? '.duo' : ''}`, best = r.score > (all[key] || 0) && r.score > 0; if (best) { all[key] = r.score; store.set('best', all); }
   $('#rTitle').textContent = r.title; $('#rScore').textContent = r.score; $('#rBest').textContent = best ? `${g.name}新紀錄` : `${g.name}最高 ${all[key] || 0}`; $('#rStats').innerHTML = r.stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(''); $('#result').dataset.game = g.id;
-  $('#rHint').hidden = motion.mode === 'touch'; hud.hint(''); show('result'); r.win ? (sfx.fanfare(), sfx.cheer(1)) : sfx.whistle(); unlockWake();
+  $('#rHint').hidden = motion.mode === 'touch'; hud.hint(''); show('result'); r.win ? sfx.fanfare() : sfx.whistle(); unlockWake();
 }
 $('#again').onclick = () => { sfx.select(); countdown(); };
 $('#opts').onclick = () => { sfx.select(); openSetup(app.def); };
-const pause = () => { if (app.screen === 'play') { show('pause'); sfx.wind(0); } };
+const pause = () => { if (app.screen === 'play') { show('pause'); } };
 $('#pauseB').onclick = pause; $('#resume').onclick = () => { sfx.select(); lastFrame = 0; show('play'); }; $('#restart').onclick = () => { app.screen = 'setup'; countdown(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); else { unlock(); if (motion.mode === 'camera') video.play().catch(() => {}); } });
 addEventListener('pointerdown', () => { unlock(); touchAt = performance.now() / 1000; }, true);

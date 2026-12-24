@@ -53,7 +53,7 @@ export default class Pitching {
       for (const [i] of got) { const p = this.panels[i]; p.up = false; p.v = { y: 1.2, r: rand(-1, 1), z: -3.2 }; s.hit++; s.pts += 100; this.fx.burst(p.m.getWorldPosition(V(0, 0, 0)), 18, [0xffd21f, 0xffffff, 0xd8232a], 4); }
       let ln = 0; LINES.forEach((l, i) => { if (!this.done.has(i) && l.every(k => !this.panels[k].up)) { this.done.add(i); ln++; } }); s.lines += ln; s.pts += ln * 300;
       if (got.length === 2) { s.dbl++; s.pts += 200; }
-      sfx.panel(); stage.shake = 0.6; this.crowd.cheer(0.8 + ln * 0.5); if (ln || got.length === 2) sfx.cheer(1);
+      sfx.panel(); stage.shake = 0.6; this.crowd.cheer(0.8 + ln * 0.5);
       hud.toast(ln ? `連成 ${ln} 線` : got.length === 2 ? '一球兩片' : `擊落 ${got[0][0] + 1} 號`, `${this.kmh} km/h`, 'good'); this.v = V(0, -1, -3);
     } else if (inside) { hud.toast('那格已經空了', `${this.kmh} km/h`, ''); this.v = V(0, -1, -8); }
     else { sfx.aww(); if (Math.abs(x) < STEP * 1.5 + 0.3 && Math.abs(y) < STEP * 1.5 + 0.4) { sfx.metal(); hud.toast('打到邊框', `${this.kmh} km/h`, 'bad'); this.v = V(rand(-2, 2), 2, 5); } else { hud.toast('偏掉了', `${this.kmh} km/h`, 'bad'); this.v = V(0, 0, -12); } }

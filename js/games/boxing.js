@@ -34,7 +34,7 @@ export default class Boxing {
       const d = (4 + e.power * 6) * (1 + Math.min(s.combo, 6) * 0.08); this.ohp -= d; s.dealt += d; s.hit++; s.combo++; s.best = Math.max(s.best, s.combo); this.recoil = 1; this.recS = e.hand === 'R' ? -1 : 1;
       sfx.punch(e.power); stage.shake = 0.35 + e.power * 0.5; this.fx.burst(pos, 12 + e.power * 14, [0xffffff, 0xffe14a], 3.5, { life: 0.5 }); hud.toast(s.combo > 1 ? `${s.combo} 連擊` : '命中', '', 'good'); this.crowd.cheer(0.4 + e.power * 0.4);
     } else { this.ohp -= 0.8; sfx.block(); this.fx.burst(pos, 5, [0x9db8ff], 2, { life: 0.3 }); this.blocked = this.t; }
-    this.hud(); if (this.ohp <= 0) { this.go('ko', 3); sfx.bell(); sfx.cheer(1.3); this.crowd.cheer(1.8); hud.toast('擊倒', '', 'good'); }
+    this.hud(); if (this.ohp <= 0) { this.go('ko', 3); sfx.bell(); this.crowd.cheer(1.8); hud.toast('擊倒', '', 'good'); }
   }
   strike() { // 對手出拳命中判定；side=1 代表從螢幕右側打來
     const { motion: m, sfx, hud, stage } = this.c, steer = this.steer, s = this.stats;

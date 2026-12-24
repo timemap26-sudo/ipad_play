@@ -107,7 +107,7 @@ export default class Tennis {
     const { hud, sfx } = this.c; this.pts[w]++; if (w === 0) this.stats.win++;
     const [a, b] = this.pts; let done = false;
     if (Math.max(a, b) >= 4 && Math.abs(a - b) >= 2) { this.games[w]++; this.pts = [0, 0]; this.server ^= 1; done = true; }
-    if (w === 0) { this.crowd.cheer(1); sfx.cheer(done ? 1 : 0.7); } else sfx.aww();
+    if (w === 0) { this.crowd.cheer(1); } else sfx.aww();
     hud.toast(done ? (w ? '對手拿下一局' : '拿下一局') : why, done ? `局數 ${this.games[0]}:${this.games[1]}` : '', w ? 'bad' : 'good');
     this.hud(); this.next(done ? 2.2 : 1.7);
     if (this.games[w] === 2) { this.state = 'over'; this.at = this.t + 2.2; }

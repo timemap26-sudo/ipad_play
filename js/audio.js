@@ -1,5 +1,5 @@
 // 全部用 WebAudio 合成，不需要音檔
-let ac, out, noiseBuf, wind;
+let ac, out, noiseBuf;
 export const audio = { muted: localStorage.getItem('mute') === '1' };
 export function unlock() {
   if (!ac) {
@@ -46,15 +46,6 @@ export const sfx = {
   crash: () => { noise(0.45, { type: 'lowpass', f: 1600, f1: 200, vol: 0.7 }); tone(120, 50, 0.25, { vol: 0.5 }); },
   whistle: () => { for (let i = 0; i < 6; i++) tone(2300 + (i % 2) * 160, 2300, 0.07, { type: 'square', vol: 0.07, at: i * 0.05 }); },
   bell: () => [0, 0.28].forEach(at => { tone(1480, 1470, 0.7, { type: 'triangle', vol: 0.35, at }); tone(2210, 2200, 0.5, { vol: 0.15, at }); }),
-  cheer: (v = 1) => { noise(1.6 * v + 0.6, { f: 900, f1: 1300, q: 0.7, vol: 0.32 * v, attack: 0.25 }); noise(1.2 * v + 0.4, { f: 2100, q: 1, vol: 0.12 * v, attack: 0.3 }); },
-  aww: () => noise(0.9, { f: 620, f1: 330, q: 1.6, vol: 0.28, attack: 0.15 }),
+  aww: () => tone(330, 200, 0.35, { type: 'triangle', vol: 0.2, attack: 0.02 }),
   fanfare: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, f, i === 5 ? 0.6 : 0.16, { type: 'triangle', vol: 0.3, at: i * 0.13 })),
-  wind(v) {
-    if (!ac) return;
-    if (!wind) {
-      const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf; s.loop = true; b.type = 'bandpass'; b.Q.value = 0.8; g.gain.value = 0;
-      s.connect(b); b.connect(g); g.connect(out); s.start(); wind = { b, g };
-    }
-    wind.g.gain.setTargetAtTime(v * 0.28, ac.currentTime, 0.1); wind.b.frequency.setTargetAtTime(350 + v * 1100, ac.currentTime, 0.1);
-  },
 };

@@ -74,8 +74,8 @@ export default class Baseball {
     if (this.foul) { hud.toast('界外球', this.ang * this.side < 0 ? '揮太早了' : '揮太晚了', 'bad'); sfx.aww(); s.streak = 0; }
     else if (this.over) {
       s.hr++; s.streak++; s.bestStreak = Math.max(s.bestStreak, s.streak); s.far = Math.max(s.far, d); s.sum += d; s.pts += 500 + d * 2 + (s.streak - 1) * 200;
-      hud.toast('全壘打', `${d} 公尺${s.streak > 1 ? `，連續 ${s.streak} 支` : ''}`, 'good'); sfx.cheer(1.2); sfx.fanfare(); this.crowd.cheer(1.6); this.boom = 5;
-    } else if (d > 22) { s.hits++; s.streak = 0; s.far = Math.max(s.far, d); s.sum += d; s.pts += 100 + d; hud.toast(d > 80 ? '深遠安打' : '安打', `${d} 公尺`, 'good'); sfx.cheer(0.6); this.crowd.cheer(0.7); }
+      hud.toast('全壘打', `${d} 公尺${s.streak > 1 ? `，連續 ${s.streak} 支` : ''}`, 'good'); sfx.fanfare(); this.crowd.cheer(1.6); this.boom = 5;
+    } else if (d > 22) { s.hits++; s.streak = 0; s.far = Math.max(s.far, d); s.sum += d; s.pts += 100 + d; hud.toast(d > 80 ? '深遠安打' : '安打', `${d} 公尺`, 'good'); this.crowd.cheer(0.7); }
     else { s.streak = 0; hud.toast('滾地球', `${d} 公尺`, ''); }
     this.hud(); this.after(2);
   }

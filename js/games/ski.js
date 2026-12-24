@@ -65,7 +65,7 @@ export default class Ski {
     if (this.air) {
       this.vy -= 12 * dt; p.y += this.vy * dt; this.airT += dt; if (m.armsUp || (m.R.y > 0.4 && m.L.y > 0.4)) this.trickT += dt;
       if (this.trickT > 0.15) this.spin += dt * 9;
-      if (p.y <= gy) { this.air = false; p.y = gy; this.fx.burst(p, 30, [0xffffff], 5, { up: 2 }); sfx.crash(); stage.shake = 0.6; if (this.trickT > 0.15) { s.trick++; const pt = 200 + Math.round(this.trickT * 200); s.pts += pt; hud.toast('漂亮特技', `+${pt}`, 'good'); sfx.cheer(0.6); } this.spin = 0; }
+      if (p.y <= gy) { this.air = false; p.y = gy; this.fx.burst(p, 30, [0xffffff], 5, { up: 2 }); sfx.crash(); stage.shake = 0.6; if (this.trickT > 0.15) { s.trick++; const pt = 200 + Math.round(this.trickT * 200); s.pts += pt; hud.toast('漂亮特技', `+${pt}`, 'good'); } this.spin = 0; }
     } else p.y = gy;
     // 旗門與障礙
     for (const g of this.gates) {
@@ -74,8 +74,8 @@ export default class Ski {
     }
     for (const r of this.rocks) if (!r.hit && !this.air && this.crash <= 0 && Math.abs(p.z - r.z) < 0.9 && Math.abs(p.x - r.x) < 1.15) { r.hit = true; this.crash = 1.1; s.combo = 0; sfx.crash(); stage.shake = 1.2; this.fx.burst(p, 40, [0xffffff, 0xdcecf8], 6); hud.toast('撞到石頭', '', 'bad'); }
     for (const a of [this.ramps, this.rocks]) for (const r of a) r.G.visible = r.z < p.z + 8 && r.z > p.z - 170;
-    if (this.state === 'run' && p.z < -LEN) { this.state = 'done'; this.doneAt = this.tt; const bonus = Math.max(0, Math.round((95 - t) * 25)); s.pts += bonus; hud.toast('抵達終點', `${t.toFixed(1)} 秒`, 'good'); sfx.cheer(1.2); sfx.fanfare(); }
-    if (this.state === 'done' && this.tt - this.doneAt > 2.3) { this.state = 'end'; sfx.wind(0); this.c.finish({ win: s.gates >= this.gates.length * 0.6, title: s.gates === this.gates.length ? '全部過門' : '完成賽道', score: s.pts, stats: [['時間', `${t.toFixed(1)} 秒`], ['旗門', `${s.gates}/${this.gates.length}`], ['特技', `${s.trick} 次`], ['最高時速', `${Math.round(s.top)} km/h`]] }); return; }
+    if (this.state === 'run' && p.z < -LEN) { this.state = 'done'; this.doneAt = this.tt; const bonus = Math.max(0, Math.round((95 - t) * 25)); s.pts += bonus; hud.toast('抵達終點', `${t.toFixed(1)} 秒`, 'good'); sfx.fanfare(); }
+    if (this.state === 'done' && this.tt - this.doneAt > 2.3) { this.state = 'end'; this.c.finish({ win: s.gates >= this.gates.length * 0.6, title: s.gates === this.gates.length ? '全部過門' : '完成賽道', score: s.pts, stats: [['時間', `${t.toFixed(1)} 秒`], ['旗門', `${s.gates}/${this.gates.length}`], ['特技', `${s.trick} 次`], ['最高時速', `${Math.round(s.top)} km/h`]] }); return; }
     // 角色
     const slope = Math.atan((H(p.x, p.z - 1) - H(p.x, p.z + 1)) / 2); this.body.position.copy(p); this.body.rotation.set(this.air ? 0.15 : slope, 0, 0);
     this.me.pose(m.pose); const G = this.me.g; G.rotation.set(0, -this.dir * 1.15 + this.spin, this.crash > 0 ? Math.sin(this.crash * 9) * 0.7 : -this.dir * 0.42, 'YXZ');
@@ -88,8 +88,7 @@ export default class Ski {
     this.cam.y = Math.max(this.cam.y, H(this.cam.x, this.cam.z) + 1); cam.position.copy(this.cam); cam.lookAt(p.x + Math.sin(this.dir) * 5, p.y + 0.3, p.z - 9); cam.rotateZ(-this.dir * 0.1);
     this.c.stage.sun.position.copy(p).add(stage.sun.offset); stage.sun.target.position.copy(p);
     for (const k of this.mts) k.position.set(k.userData.x + p.x * 0.6, p.y - 34 + k.userData.h * 0.3, p.z - 260);
-    this.terrain(); this.fx.update(dt); this.trk.forEach(k => k.update(cam)); sfx.wind(this.state === 'run' ? clamp(this.sp / 30, 0, 1) : 0);
+    this.terrain(); this.fx.update(dt); this.trk.forEach(k => k.update(cam));
     if ((this.hudT += dt) > 0.1) { this.hudT = 0; this.hud(); }
   }
-  dispose() { this.c.sfx.wind(0); }
 }
