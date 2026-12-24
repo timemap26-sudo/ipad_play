@@ -1,6 +1,7 @@
 import { Motion } from './motion.js';
 import { Stage, seeded } from './stage.js';
 import { sfx, unlock, audio, setMute } from './audio.js';
+import { NAMES, CPU, kind, sided, sideOf, modes, lineup, spare, rule, Bots, tally, placing } from './teams.js';
 import { Room, WHY, cleanCode, packBody, RemotePerson } from './online.js';
 import { PerspectiveCamera, Vector3, Euler } from '../vendor/three/three.module.min.js';
 
@@ -8,13 +9,13 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), art = id => `<img src="assets/art/${id}.webp" alt="" draggable="false">`;
 
-// cat = 選單分類；vs = 雙人對戰的規則；net = 連線方式：duel 兩人同場、pack 最多四人同場，其餘各玩各的比分數
+// cat = 選單分類；vs = 雙人對戰的規則；net = 連線方式：duel 兩人同場、pack 最多四人同場，其餘各玩各的比分數；rally = 隔網球類，可以真的雙打
 const CATS = [['all', '全部'], ['duel', '對打'], ['chal', '挑戰'], ['race', '競速'], ['aim', '瞄準'], ['fun', '同樂']];
 const GAMES = [
-  { id: 'tennis', cat: 'duel', net: 'duel', name: '網球', tag: '來回對打', how: ['拿好想像中的球拍，角色會自己跑位', '黃圈縮到白圈時揮拍', '揮早打向一側，揮晚打向另一側'], vs: '兩個人隔網對打，先拿七分', touch: '黃圈縮到白圈時，在畫面上快速滑動揮拍' },
-  { id: 'pingpong', cat: 'duel', net: 'duel', name: '桌球', tag: '快速對抽', how: ['把手當成球拍，拍子會跟著你的手', '黃圈縮到白圈時揮拍', '時機完美會變成扣殺'], vs: '隔著球桌對打，先拿七分', touch: '黃圈縮到白圈時，在畫面上快速滑動揮拍' },
-  { id: 'badminton', cat: 'duel', net: 'duel', name: '羽球', tag: '跳起來殺球', how: ['羽球先快後慢，看圈抓時機', '球在高處時往下揮就是殺球', '往上揮會打出高遠球'], vs: '隔網對打，先拿七分', touch: '黃圈縮到白圈時快速滑動，往下滑是殺球' },
-  { id: 'volleyball', cat: 'duel', net: 'duel', name: '排球', tag: '沙灘二打二', how: ['隊友會把球舉給你，跳起來往下揮扣球', '對手扣過來時，雙手往上墊球', '對手要扣球時高舉雙手攔網'], vs: '各帶一位隊友，先拿七分', touch: '圈縮到最小時快速滑動擊球，手指移到最上面攔網' },
+  { id: 'tennis', cat: 'duel', net: 'duel', rally: 1, name: '網球', tag: '來回對打', how: ['拿好想像中的球拍，角色會自己跑位', '黃圈縮到白圈時揮拍', '揮早打向一側，揮晚打向另一側'], vs: '兩個人隔網對打，先拿七分', touch: '黃圈縮到白圈時，在畫面上快速滑動揮拍' },
+  { id: 'pingpong', cat: 'duel', net: 'duel', rally: 1, name: '桌球', tag: '快速對抽', how: ['把手當成球拍，拍子會跟著你的手', '黃圈縮到白圈時揮拍', '時機完美會變成扣殺'], vs: '隔著球桌對打，先拿七分', touch: '黃圈縮到白圈時，在畫面上快速滑動揮拍' },
+  { id: 'badminton', cat: 'duel', net: 'duel', rally: 1, name: '羽球', tag: '跳起來殺球', how: ['羽球先快後慢，看圈抓時機', '球在高處時往下揮就是殺球', '往上揮會打出高遠球'], vs: '隔網對打，先拿七分', touch: '黃圈縮到白圈時快速滑動，往下滑是殺球' },
+  { id: 'volleyball', cat: 'duel', net: 'duel', rally: 1, name: '排球', tag: '沙灘二打二', how: ['隊友會把球舉給你，跳起來往下揮扣球', '對手扣過來時，雙手往上墊球', '對手要扣球時高舉雙手攔網'], vs: '各帶一位隊友，先拿七分', touch: '圈縮到最小時快速滑動擊球，手指移到最上面攔網' },
   { id: 'basketball', cat: 'duel', net: 'duel', name: '籃球', tag: '一對一鬥牛', how: ['進攻時左右傾斜，把對手晃開', '雙手從胸口往上推就投籃', '防守時跟著對手移動，他出手就舉高雙手'], vs: '輪流進攻，各五球比總分', touch: '手指左右移動晃開對手，往上滑投籃；防守時移到最上面封蓋' },
   { id: 'soccer', cat: 'duel', net: 'duel', legs: 1, name: '足球', tag: 'PK 大戰', how: ['左右傾斜瞄準球門的角落', '抬腳踢出去，踢得高球就高', '換你守門時，用雙手把球擋下來'], vs: '輪流射門和守門，各踢五球', touch: '手指左右移動瞄準，快速一滑射門；守門時移到球的落點' },
   { id: 'boxing', cat: 'duel', net: 'duel', name: '拳擊', tag: '近身對決', how: ['綠圈出現時朝鏡頭出拳', '紅拳從哪邊來，就往另一邊側身', '來不及閃就雙手護臉'], vs: '互相出拳，側身閃過後反擊更痛；連續出拳會沒力', touch: '點左半邊出左拳、右半邊出右拳，手指滑到另一側閃避' },
@@ -38,12 +39,12 @@ const GAMES = [
   { id: 'fruit', cat: 'fun', name: '切水果', tag: '六十秒快刀', one: 1, how: ['你會出現在畫面裡，兩隻手都是刀', '快速揮過水果切開', '一次切三顆以上有加分，別碰炸彈'], vs: '搶同一批水果，誰先切到算誰的', touch: '按住畫面快速滑過水果' },
   { id: 'hula', cat: 'fun', name: '呼拉圈', tag: '越搖圈越多', one: 1, hips: 1, how: ['退後到看得見腰，雙手張開別擋住', '腰左右連續搖，搖越快圈越穩', '撐越久圈越多'], vs: '一起搖，比誰分數高；搖同拍兩人都加分', touch: '手指在畫面上左右來回滑' },
 ];
-const TEAMS = ['紅隊', '藍隊', '綠隊', '紫隊'], ROOMY = 4;
+const ROOMY = 4;
 const SIDES = ['左邊', '右邊'];
 const LEVELS = ['輕鬆', '普通', '高手'];
 
 const video = $('#video'), motion = new Motion(video), P = motion.all, stage = new Stage($('#stage')), cam = $('#cam'), cx = cam.getContext('2d');
-const app = { screen: 'landing', games: [], def: null, level: store.get('level', 0), players: store.get('players', 1), wins: [0, 0], cat: 'all', room: null, match: null, ready: new Set(), invite: cleanCode(new URLSearchParams(location.search).get('room')) };
+const app = { screen: 'landing', games: [], def: null, level: store.get('level', 0), players: store.get('players', 1), mode: store.get('mode', {}), swap: 0, wins: [0, 0], tw: [0, 0], cat: 'all', room: null, match: null, ready: new Set(), invite: cleanCode(new URLSearchParams(location.search).get('room')) };
 P[0].hand = store.get('hand', 'R'); P[1].hand = store.get('hand2', 'R'); motion.sensitivity = store.get('sens', 1);
 motion.bindTouch($('#stage'));
 
@@ -57,7 +58,7 @@ function show(s) {
 
 // ---------- 主選單 ----------
 $('#wall').innerHTML = `<button class="tile wide" id="g-online" data-game="online" data-dwell>${art('online')}<span class="cap"><b>連線對戰</b><i>跟朋友邊玩邊講話</i></span></button>` + GAMES.map(g => `<button class="tile" id="g-${g.id}" data-game="${g.id}" data-dwell>${art(g.id)}<span class="cap"><b>${g.name}</b><i>${g.tag}</i></span><span class="rec"></span></button>`).join('');
-for (const g of GAMES) $(`#g-${g.id}`).onclick = () => { if (app.room && !app.room.host) { note('等房主選遊戲'); return; } if (app.room && g.net === 'duel' && app.room.members.length > 2) { note('這個遊戲只能兩個人玩'); return; } sfx.select(); openSetup(g); if (app.room) app.room.send('setup', { id: g.id, level: app.level }); };
+for (const g of GAMES) $(`#g-${g.id}`).onclick = () => { if (app.room && !app.room.host) { note('等房主選遊戲'); return; } sfx.select(); openSetup(g); pushSetup(); };
 $('#g-online').onclick = () => { sfx.select(); show('net'); };
 $('#tabs').innerHTML = CATS.map(([k, t]) => `<button data-dwell data-k="${k}">${t}</button>`).join('');
 function category(k) { app.cat = k; let n = 0; $$('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k)); for (const g of GAMES) { const on = k === 'all' || g.cat === k; $(`#g-${g.id}`).hidden = !on; n += on; } $('#g-online').hidden = k !== 'all'; const w = $('#wall'); w.dataset.n = k === 'all' ? 'all' : n; w.style.animation = 'none'; void w.offsetWidth; w.style.animation = ''; }
@@ -90,22 +91,34 @@ $('#reopen').onclick = async () => { $('#lost').hidden = true; try { motion.stre
 $('#toLanding').onclick = () => show('landing');
 function enterHub() {
   const r = app.room; if (r && app.match && !app.match.closed) r.send(r.host ? 'hub' : 'quit', 0); else if (r?.host && ['setup', 'result'].includes(app.screen)) r.send('hub', 0);
-  closeMatch(); motion.setPlayers(1); document.body.classList.remove('duo'); if (!r) app.wins = [0, 0]; records(); show('hub'); if (app.invite && !r) { const c = app.invite; app.invite = ''; show('net'); joinRoom(c); }
+  closeMatch(); motion.setPlayers(1); document.body.classList.remove('duo'); if (!r) app.wins = [0, 0]; app.twKey = ''; records(); show('hub'); if (app.invite && !r) { const c = app.invite; app.invite = ''; show('net'); joinRoom(c); }
 }
 
 // ---------- 準備畫面 ----------
 function seg(id, items, val, fn) { const el = $(id); el.innerHTML = items.map(([v, t]) => `<button data-dwell data-v="${v}" aria-pressed="${v === val}">${t}</button>`).join(''); el.querySelectorAll('button').forEach((b, i) => { b.onclick = () => { sfx.tick(); el.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); fn(items[i][0]); }; }); }
+// 玩法：一個人、兩個人、連線各記一種；房間人數變了，原本的選擇不適用就換成第一個
+const heads = () => (app.room ? Math.max(1, app.room.members.length) : app.players), modeKey = () => (app.room ? 'net' : `p${app.players}`);
+function modeNow(g = app.def) { const l = modes(g, heads(), !!app.room), m = app.mode[modeKey()]; return l.some(o => o[0] === m) ? m : l[0][0]; }
+function pushSetup() { const r = app.room; if (r?.host && app.def) r.send('setup', { id: app.def.id, level: app.level, mode: modeNow(), swap: app.swap }); }
+/** 座位順序：房主永遠第一個，「換隊友」就是讓其他人輪流往前坐 */
+function crew() { const r = app.room, M = app.match; if (!r) return []; if (M) return M.order.map((i, k) => ({ k, m: r.members.find(m => m.i === i) })).filter(x => x.m); const [a, ...b] = r.members, n = b.length ? app.swap % b.length : 0; return [a, ...b.slice(n), ...b.slice(0, n)].filter(Boolean).map((m, k) => ({ k, m })); }
+function modeUi() {
+  const g = app.def, net = app.room, n = heads(), l = modes(g, n, !!net), mode = modeNow(), two = n === 2 && !net, touch = motion.mode === 'touch';
+  $('#fMode').hidden = l.length < 2 || !!net && !net.host; seg('#oMode', l, mode, v => { app.mode[modeKey()] = v; app.wins = net ? [] : [0, 0]; if (!net) store.set('mode', app.mode); modeUi(); pushSetup(); });
+  const list = [...(touch ? [g.touch] : g.how), rule(g, mode, n, !!net), ...(two && touch ? ['左半邊和右半邊各給一個人用'] : [])].filter(Boolean).map(h => `<li>${h}</li>`);
+  if (net && mode === 'team') { const who = s => crew().filter(x => x.k % 2 === s).map(x => NAMES[x.k] + (mine(x.m.i) ? '（你）' : '')).join('、') + (s && n % 2 ? '、電腦' : ''); list.push(`<li class="vs"><b class="t0">紅隊</b> ${who(0)}　<b class="t1">藍隊</b> ${who(1)}</li>`); }
+  $('#sHow').innerHTML = list.join(''); $('#swap').hidden = !(net?.host && mode === 'team' && n > 2); $('#fHand span').textContent = two ? '左邊的人' : '慣用手';
+}
+$('#swap').onclick = () => { sfx.tick(); app.swap++; modeUi(); pushSetup(); roomUi(); };
 function openSetup(g) {
   closeMatch(); app.def = g; const touch = motion.mode === 'touch', net = app.room; $('#setup').dataset.game = g.id; app.ready.clear(); app.loaded = import(`./games/${g.id}.js`).catch(() => null);
   $('#sName').textContent = g.name; $('#sArt').innerHTML = touch ? art(g.id) : '';
-  seg('#oLevel', LEVELS.map((t, i) => [i, t]), app.level, v => { app.level = v; store.set('level', v); if (app.room) app.room.send('setup', { id: g.id, level: v }); });
+  seg('#oLevel', LEVELS.map((t, i) => [i, t]), app.level, v => { app.level = v; store.set('level', v); pushSetup(); });
   const players = n => {
-    if (n !== app.players) app.wins = [0, 0]; app.players = n; motion.setPlayers(net ? 1 : n, !!g.hips); const two = n === 2 && !net; document.body.classList.toggle('duo', two); $('#countT').textContent = two ? '兩個人左右分開站好' : '站在中間，身體站直';
-    const rule = net ? [g.net === 'duel' ? g.vs : g.net === 'pack' ? '大家在同一條賽道上，先到終點就贏' : '大家題目一樣，各玩各的比分數'] : two ? [g.vs, ...(touch ? ['左半邊和右半邊各給一個人用'] : [])] : [];
-    $('#sHow').innerHTML = [...(touch ? [g.touch] : g.how), ...rule].map(h => `<li>${h}</li>`).join('');
-    $('#fHand').hidden = !!g.hips; $('#fHand2').hidden = !!g.hips || !two; $('#fHand span').textContent = two ? '左邊的人' : '慣用手';
+    if (n !== app.players) { app.wins = [0, 0]; app.twKey = ''; } app.players = n; motion.setPlayers(net ? 1 : n, !!g.hips); const two = n === 2 && !net; document.body.classList.toggle('duo', two); $('#countT').textContent = two ? '兩個人左右分開站好' : '站在中間，身體站直';
+    $('#fHand').hidden = !!g.hips; $('#fHand2').hidden = !!g.hips || !two; modeUi();
   };
-  players(app.players); seg('#oPlayers', [[1, '一個人'], [2, '雙人對戰']], app.players, v => { players(v); store.set('players', v); }); $('#fPlayers').hidden = !!net; $('#fLevel').hidden = !!net && !net.host;
+  players(app.players); seg('#oPlayers', [[1, '一個人'], [2, '兩個人']], app.players, v => { players(v); store.set('players', v); }); $('#fPlayers').hidden = !!net; $('#fLevel').hidden = !!net && !net.host;
   [['#oHand', 0, 'hand'], ['#oHand2', 1, 'hand2']].forEach(([id, i, key]) => seg(id, [['L', '左手'], ['R', '右手']], P[i].hand, v => { P[i].hand = v; store.set(key, v); }));
   seg('#oSens', [[0.75, '低'], [1, '中'], [1.35, '高']], motion.sensitivity, v => { motion.sensitivity = v; store.set('sens', v); });
   $('#fSens').hidden = touch; show('setup');
@@ -121,7 +134,7 @@ function go(tap) {
 async function countdown(net) {
   if (!net && app.screen !== 'setup' && app.screen !== 'result') return;
   const id = ++counting, g = app.def; show('count'); const el = $('#num');
-  lock();
+  lock(); if (!net) app.kind = modeNow(g);
   const loading = import(`./games/${g.id}.js`);
   for (const n of [3, 2, 1]) { el.textContent = n; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; sfx.tick(); await new Promise(r => setTimeout(r, 750)); if (id !== counting || app.screen !== 'count') return; }
   let mod; try { mod = await loading; } catch (e) { console.error(e); note('遊戲下載失敗，請檢查網路'); enterHub(); return; }
@@ -143,37 +156,67 @@ class Hud {
 }
 const huds = $$('.hud').map(e => new Hud(e)); SIDES.forEach((t, i) => { huds[i].q('who').textContent = t; });
 
-/** 同一台裝置的三種玩法：one = 兩人同畫面；Versus = 同一場比賽兩個視角；其餘 = 左右各跑一份、題目相同 */
+/** 同一台裝置的玩法：one = 兩人同畫面；Versus = 同一場比賽兩個視角；其餘 = 左右各跑一份、題目相同。
+ *  組隊打電腦：隔網球類坐同一邊；一對一的遊戲各打一位電腦；競速多派電腦選手；比分數的由電腦隊同步得分 */
 function startGame(mod, g) {
-  endGame(); huds.forEach(h => h.clear()); P.forEach(p => { p.events.length = 0; }); const n = app.players, split = n === 2 && !g.one, level = app.level, Game = mod.default;
+  endGame(); huds.forEach(h => h.clear()); P.forEach(p => { p.events.length = 0; }); const n = app.players, split = n === 2 && !g.one, level = app.level, Game = mod.default, mode = app.kind, coop = mode === 'coop', k = kind(g);
   stage.reset(split ? 2 : 1); document.body.dataset.game = g.id; document.body.classList.toggle('split', split); show('play');
   const seed = Math.random() * 1e9 | 0, base = i => ({ stage: stage.views[i], motion: P[i], motions: motion.p, hud: huds[i], sfx, level, players: n, i, rng: seeded(seed) }), done = r => { if (app.over) return; app.over = true; setTimeout(() => finish(r, g, level), 60); };
-  app.over = false; app.split = split; app.out = [];
-  if (split && mod.Versus) app.games = [new mod.Versus({ stages: stage.views, motions: P, huds, sfx, level, rng: seeded(seed), finish: done })];
+  app.over = false; app.split = split; app.out = []; app.bots = coop && k === 'score' ? new Bots(g.id, n, level, seeded(seed ^ 77), g.id === 'fruit' ? 0.7 : 1) : null;
+  if (k === 'rally' && (split || mode === 'dbl')) { const s = lineup(mode, n), at = a => s.map(h => (h < 0 ? null : a[h])); app.games = [new mod.Versus({ stages: at(stage.views), motions: at(P), huds: at(huds), sfx, level, rng: seeded(seed), finish: done })]; }
+  else if (split && mod.Versus && !(coop && k === 'fight')) app.games = [new mod.Versus({ stages: stage.views, motions: P, huds, sfx, level, rng: seeded(seed), finish: done, ...(coop ? { bots: spare(mode, n), colors: paints(mode, n) } : {}) })];
   else if (split) {
-    app.games = []; for (const i of [0, 1]) app.games.push(new Game({ ...base(i), rival: () => app.games[1 - i], finish: r => { if (app.out[i]) return; app.out[i] = r; if (app.out[1 - i]) done(versus(app.out)); else { huds[i].hint('完成了，等對手'); sfx.gate(); } } }));
+    app.games = []; for (const i of [0, 1]) app.games.push(new Game({ ...base(i), rival: () => app.games[1 - i], finish: r => { if (app.out[i]) return; app.out[i] = { ...r, pair: app.games[i].pair }; if (app.out[1 - i]) done(versus(app.out)); else { huds[i].hint(coop ? '完成了，等隊友' : '完成了，等對手'); sfx.gate(); } } }));
   } else app.games = [new Game({ ...base(0), finish: done })];
+  if (coop && k === 'pack') huds.forEach(h => h.toast('組隊出發', '白色的是電腦隊', 'good'));
 }
+// 競速時的顏色：組隊打電腦時電腦一律白色；分兩隊時同一隊同色系
+const paints = (mode, n) => (mode === 'coop' ? [...[0xe8431f, 0x1c6fe0, 0x1f9a55, 0x9b3fd4].slice(0, n), ...Array(n).fill(0xf2f4fa)] : [0xe8431f, 0x1c6fe0, 0xff9a3c, 0x20b8e8]);
 const versus = o => { const [a, b] = o.map(r => r.rank ?? r.score); return { duo: o, win: a === b ? -1 : a > b ? 0 : 1 }; };
 function closeMatch() { endGame(); app.match = null; if (app.room) app.room.busy = false; roomUi(); }
-function endGame() { app.out = []; const had = app.games.length; app.games.forEach(g => g.dispose?.()); app.games = []; if (had) stage.reset(); delete document.body.dataset.game; document.body.classList.remove('split'); }
+function endGame() { app.out = []; const had = app.games.length; app.games.forEach(g => g.dispose?.()); app.games = []; app.bots = null; $('#team').hidden = true; if (had) stage.reset(); delete document.body.dataset.game; document.body.classList.remove('split'); }
 const stats = l => l.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
 function finish(r, g, level) {
-  if (app.screen !== 'play') return; const duo = !!r.duo; $('#rDuo').style.setProperty('--n', 2);
+  if (app.screen !== 'play') return; const mode = app.kind; if (mode === 'dbl') { r = r.solo; g = { ...g, id: g.id, name: `${g.name}雙打`, key: `${g.id}-dbl` }; }
+  if (mode === 'coop') {
+    const k = kind(g), G = app.games[0], T = k === 'pack' ? G.times() : [], out = r.duo.map((x, i) => (k === 'pack' ? { ...x, rank: -T[i] } : k === 'rally' ? r.duo[i * 2] : x));
+    teamResult(tally({ g, mode, men: SIDES.map((name, i) => ({ name, out: out[i] })), bots: app.bots, times: T.slice(2), score: r.pts }), g, 0); return;
+  }
+  const duo = !!r.duo; $('#rDuo').style.setProperty('--n', 2);
   $('#rOne').hidden = duo; $('#rDuo').hidden = !duo; $('#result').dataset.game = g.id;
   if (duo) {
     if (r.win >= 0) app.wins[r.win]++; $('#rTitle').textContent = r.win < 0 ? '平手' : `${SIDES[r.win]}獲勝`;
-    $('#rDuo').innerHTML = r.duo.map((x, i) => `<article class="p${i}${r.win === i ? ' won' : ''}"><h3>${SIDES[i]}</h3><p>${x.show ?? x.score}</p><dl>${stats(x.stats.slice(0, 4))}</dl></article>`).join(''); $('#rBest').textContent = `累計戰績 ${app.wins[0]}:${app.wins[1]}`;
+    $('#rDuo').innerHTML = r.duo.slice(0, 2).map((x, i) => `<article class="p${i}${r.win === i ? ' won' : ''}"><h3>${SIDES[i]}</h3><p>${x.show ?? x.score}</p><dl>${stats(x.stats.slice(0, 4))}</dl></article>`).join(''); $('#rBest').textContent = `累計戰績 ${app.wins[0]}:${app.wins[1]}`;
   } else {
-    const all = store.get('best', {}), key = `${g.id}.${level}`, best = r.score > (all[key] || 0) && r.score > 0; if (best) { all[key] = r.score; store.set('best', all); }
+    const all = store.get('best', {}), key = `${g.key || g.id}.${level}`, best = r.score > (all[key] || 0) && r.score > 0; if (best) { all[key] = r.score; store.set('best', all); }
     $('#rTitle').textContent = r.title; $('#rScore').textContent = r.score; $('#rBest').textContent = best ? `${g.name}新紀錄` : `${g.name}最高 ${all[key] || 0}`; $('#rStats').innerHTML = stats(r.stats);
   }
   $('#rHint').hidden = motion.mode === 'touch'; huds.forEach(h => h.hint('')); app.games.forEach(x => x.dispose?.()); show('result'); duo || r.win ? sfx.fanfare() : sfx.whistle(); if (duo || r.win) confetti(); unlockWake();
 }
+/** 兩隊的結果；us = 自己在哪一隊 */
+function teamResult(T, g, us) {
+  const key = app.match ? `${app.match.mode}${app.match.order}` : app.kind; if (key !== app.twKey) { app.twKey = key; app.tw = [0, 0]; } if (T.win >= 0) app.tw[T.win]++; const [a, b] = T.sides, won = T.win === us; $('#rOne').hidden = true; $('#rDuo').hidden = false; $('#rDuo').style.setProperty('--n', 2); $('#result').dataset.game = g.id;
+  $('#rTitle').textContent = T.win < 0 ? '平手' : won ? '你們贏了' : `${T.sides[T.win].name}獲勝`;
+  $('#rDuo').innerHTML = T.sides.map((s, i) => `<article class="team ${b.name === CPU && i ? 'cpu' : `t${i}`}${T.win === i ? ' won' : ''}"><h3>${s.name}</h3><p>${esc(s.show)}</p><dl>${stats(s.rows)}</dl></article>`).join('');
+  $('#rBest').textContent = `${T.note}　累計 ${a.name} ${app.tw[0]} 勝、${b.name} ${app.tw[1]} 勝`; $('#rHint').hidden = motion.mode === 'touch' && !app.room; $('#team').hidden = true; huds.forEach(h => h.hint('')); app.games.forEach(x => x.dispose?.()); show('result'); won || T.win < 0 ? sfx.fanfare() : sfx.whistle(); if (won) confetti(); unlockWake();
+}
+/** 比賽中的兩隊比分。隔網球類的比分本來就在上面，不用再顯示 */
+let teamAt = 0;
+function teamHud(t) {
+  if (t < teamAt) return; teamAt = t + 0.25; const M = app.match, g = app.def, mode = M ? M.mode : app.kind, k = kind(g), G = app.games[0], el = $('#team'); if (!sided(mode) || k === 'rally' || !G) { el.hidden = true; return; }
+  const v = [0, 0], put = (s, x) => { v[s] += x; }, n = M ? M.order.length : 2, cpu = (M ? M.cpu : app.bots); let unit = '';
+  if (k === 'pack') placing(G.all.map(p => p.time || 1e5 - (p.s ?? p.d))).forEach((p, i) => put(i < n ? sideOf(mode, i) : 1, p));
+  else if (k === 'fight') { if (!M) app.games.forEach(q => { const p = q.pair; put(0, p[0]); put(1, p[1]); }); else M.order.forEach((_, i) => { const two = mode === 'team' && i ^ 1; if (mode === 'team' && i % 2) return; const p = i === M.me ? G.pair : two === M.me ? [...G.pair].reverse() : M.pts[i] || (M.pts[two] && [...M.pts[two]].reverse()) || (g.id === 'boxing' ? [100, 100] : [0, 0]); put(sideOf(mode, i), p[0]); put(1 - sideOf(mode, i), p[1]); }); }
+  else {
+    const c = [0, 0], one = (s, x) => { put(s, x); c[s]++; }; if (M) M.order.forEach((_, i) => one(sideOf(mode, i), i !== M.me ? M.pts[i] || 0 : g.id === 'ski' ? G.points : M.out[i]?.score ?? G.points)); else if (g.one) G.pl.forEach(p => one(0, p.score ?? p.pts)); else app.games.forEach(q => one(0, q.points)); cpu?.now(G).forEach(x => one(1, x));
+    if (g.id === 'ski') { v[0] /= c[0] || 1; v[1] /= c[1] || 1; unit = '<small>公尺</small>'; }
+  }
+  const [a, b] = v.map(x => Math.max(0, Math.round(x))), nm = mode === 'coop' ? ['你們', CPU] : ['紅隊', '藍隊'], h = `<span>${nm[0]}</span><b class="${a > b ? 'up' : ''}">${a}${unit}</b><i>比</i><b class="${b > a ? 'up' : ''}">${b}${unit}</b><span>${nm[1]}</span>`; if (el.innerHTML !== h) el.innerHTML = h; el.className = mode; el.hidden = false;
+}
 // 勝利彩帶
 function confetti() { const c = $('#confetti'), col = ['#ffd21f', '#ff5a36', '#3dff7c', '#19c8ff', '#ff6fa8', '#fff']; c.innerHTML = Array.from({ length: 70 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${col[i % 6]};animation-delay:${Math.random() * 1.2}s;animation-duration:${2.4 + Math.random() * 2}s;--x:${(Math.random() - 0.5) * 30}vw;--r:${Math.random() * 1400 - 700}deg"></i>`).join(''); }
 $('#again').onclick = () => { if (app.room) go(true); else { sfx.select(); countdown(); } };
-$('#opts').onclick = () => { sfx.select(); openSetup(app.def); if (app.room) app.room.send('setup', { id: app.def.id, level: app.level }); };
+$('#opts').onclick = () => { sfx.select(); openSetup(app.def); pushSetup(); };
 const pause = () => { if (app.screen === 'play') { if (!app.match) app.games.forEach(g => g.pause?.()); show('pause'); } };
 $('#pauseB').onclick = pause; $('#resume').onclick = () => { sfx.select(); lastFrame = 0; show('play'); }; $('#restart').onclick = () => { app.screen = 'setup'; countdown(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!app.match) pause(); } else { unlock(); if (motion.mode === 'camera') video.play().catch(() => {}); } });
@@ -182,25 +225,26 @@ const mb = $('#mute'), mt = () => { mb.textContent = audio.muted ? '開啟聲音
 let wake; async function lock() { try { wake = await navigator.wakeLock?.request('screen'); } catch {} } function unlockWake() { wake?.release().catch(() => {}); wake = null; }
 
 // ---------- 連線對戰 ----------
-const mateName = i => TEAMS[Math.max(0, app.room?.members.findIndex(m => m.i === i) ?? 0)] || TEAMS[0], mine = i => app.room && i === app.room.me;
+const mine = i => app.room && i === app.room.me;
 let noteT; function note(t) { const e = $('#note'); e.textContent = t; e.hidden = false; clearTimeout(noteT); noteT = setTimeout(() => { e.hidden = true; }, 3200); }
 const MIC = on => `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3${on ? '' : 'M4 4l16 16'}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
 function roomUi() {
   const r = app.room, M = app.match, s = app.screen; $('#room').hidden = !r || s === 'net' || s === 'landing' || s === 'count'; $('#nOut').hidden = !!r; $('#nIn').hidden = !r; document.body.classList.toggle('online', !!r); document.body.classList.toggle('guest', !!r && !r.host); if (!r) { $('#go').textContent = '開始'; $('#again').textContent = '再玩一次'; $('#sHint').textContent = motion.mode === 'touch' ? '準備好就按開始' : '高舉雙手，或按開始'; $('#rHint').textContent = '高舉雙手再玩一次'; $('.air').textContent = '舉起一隻手，停在遊戲上就能選'; $('#restart').hidden = false; return; }
-  const wait = ['setup', 'result'].includes(s), chip = (m, k) => { const pt = M && !M.g.net && M.pts[k] !== undefined ? ` ${M.pts[k]}` : ''; return `<span class="t${k}${wait && app.ready.has(m.i) ? ' rdy' : ''}">${TEAMS[k]}${mine(m.i) ? '（你）' : ''}${pt}${m.mic ? MIC(true) : ''}</span>`; };
-  $('#mates').innerHTML = r.members.map(chip).join(''); $$('.mic').forEach(b => { b.innerHTML = `${MIC(r.micOn)}<span>${r.micOn ? '麥克風開著' : '開麥克風'}</span>`; b.setAttribute('aria-pressed', r.micOn); });
-  $('#nCode').textContent = r.code; $('#nList').innerHTML = Array.from({ length: ROOMY }, (_, k) => { const m = r.members[k]; return m ? `<li class="t${k}"><b>${TEAMS[k]}</b><span>${mine(m.i) ? '你' : m.i === 0 ? '房主' : '朋友'}</span>${MIC(m.mic)}</li>` : '<li class="none"><b>空位</b></li>'; }).join('');
+  const wait = ['setup', 'result'].includes(s), list = crew(), team = (M ? M.mode : app.def && s !== 'hub' ? modeNow() : '') === 'team', chip = ({ m, k }) => { const pt = M && !M.g.net && M.pts[k] !== undefined ? ` ${M.pts[k]}` : ''; return `<span class="t${k}${wait && app.ready.has(m.i) ? ' rdy' : ''}">${NAMES[k]}${mine(m.i) ? '（你）' : ''}${pt}${m.mic ? MIC(true) : ''}</span>`; };
+  $('#mates').innerHTML = team ? [0, 1].map(q => list.filter(x => x.k % 2 === q).map(chip).join('')).join('<em>對</em>') : list.map(chip).join(''); $$('.mic').forEach(b => { b.innerHTML = `${MIC(r.micOn)}<span>${r.micOn ? '麥克風開著' : '開麥克風'}</span>`; b.setAttribute('aria-pressed', r.micOn); });
+  $('#nCode').textContent = r.code; $('#nList').innerHTML = Array.from({ length: ROOMY }, (_, k) => { const m = list.find(x => x.k === k)?.m; return m ? `<li class="t${k}"><b>${NAMES[k]}</b><span>${mine(m.i) ? '你' : m.i === 0 ? '房主' : '朋友'}</span>${MIC(m.mic)}</li>` : '<li class="none"><b>空位</b></li>'; }).join('');
   $('#nGo').textContent = r.host ? '去選遊戲' : '回選單等房主選遊戲'; $('.air').textContent = r.host ? '選一個遊戲，大家會一起進去' : '等房主選遊戲'; $('#restart').hidden = true;
   const me = app.ready.has(r.me), left = r.members.filter(m => !app.ready.has(m.i)).length, alone = r.members.length < 2, tx = alone ? '還沒有人加入，先等朋友進來' : me ? `等 ${left} 位玩家準備好` : '準備好就高舉雙手，或按下面的按鈕'; $('#go').textContent = $('#again').textContent = me ? '取消準備' : s === 'result' ? '再玩一次' : '準備好了'; $('#sHint').textContent = $('#rHint').textContent = tx;
 }
 function hook(r) {
-  r.onchange = () => { for (const i of app.ready) if (!r.members.some(m => m.i === i)) app.ready.delete(i); const M = app.match; if (M) M.order.forEach((i, k) => { if (!r.members.some(m => m.i === i)) gone(k); }); roomUi(); tryStart(); };
+  r.onchange = () => { for (const i of app.ready) if (!r.members.some(m => m.i === i)) app.ready.delete(i); const M = app.match; if (M) M.order.forEach((i, k) => { if (!r.members.some(m => m.i === i)) gone(k); }); if (app.screen === 'setup' && !M) { modeUi(); pushSetup(); } roomUi(); tryStart(); };
   r.onclose = why => { app.room = null; note(WHY[why] || '連線中斷了'); app.ready.clear(); if (['setup', 'count', 'play', 'pause', 'result', 'hub'].includes(app.screen)) enterHub(); else roomUi(); };
   const seat = f => (app.match ? app.match.order.indexOf(f) : -1), host = fn => (d, f) => { if (f === 0 && !r.host) fn(d); };
-  r.on.setup = host(d => { const g = GAMES.find(x => x.id === d?.id); if (!g) return; app.level = [0, 1, 2].includes(d.level) ? d.level : 0; if (app.screen === 'setup' && app.def === g) return; openSetup(g); sfx.select(); });
+  r.on.setup = host(d => { const g = GAMES.find(x => x.id === d?.id); if (!g) return; app.level = [0, 1, 2].includes(d.level) ? d.level : 0; app.mode.net = String(d.mode); app.swap = d.swap | 0; if (app.match) return; if (app.screen === 'setup' && app.def === g) { modeUi(); roomUi(); return; } openSetup(g); sfx.select(); });
   r.on.ready = (d, f) => { app.ready[d ? 'add' : 'delete'](f); roomUi(); tryStart(); }; r.on.start = host(d => begin(d));
   r.on.hub = host(() => { if (app.screen === 'net' || app.screen === 'hub') return; if (app.match) note('房主回到選單了'); closeMatch(); app.ready.clear(); records(); show('hub'); });
-  r.on.bd = (d, f) => { app.match?.remote[seat(f)]?.set(d); }; r.on.pt = (d, f) => { const k = seat(f); if (k >= 0 && Number.isFinite(d)) { app.match.pts[k] = Math.round(d); roomUi(); } };
+  r.on.bd = (d, f) => { app.match?.remote[seat(f)]?.set(d); }; r.on.pt = (d, f) => { const k = seat(f); if (k < 0) return; if (Number.isFinite(d)) { app.match.pts[k] = Math.round(d); roomUi(); } else if (Array.isArray(d) && d.length === 2 && d.every(Number.isFinite)) app.match.pts[k] = d; };
+  r.on.bots = host(d => { const M = app.match; if (M && d?.n === M.n && Array.isArray(d.t) && d.t.every(Number.isFinite)) { M.times = d.t; settle(); } });
   r.on.quit = (d, f) => { const k = seat(f); if (k >= 0) gone(k); }; r.on.done = (d, f) => { const k = seat(f); if (k >= 0 && d?.n === app.match.n) { app.match.out[k] = d; settle(); } };
 }
 async function openRoom(fn) {
@@ -218,46 +262,60 @@ $$('.mic').forEach(b => { b.onclick = async () => { const r = app.room; if (!r) 
 
 /** 房主：所有人都準備好就發令 */
 function tryStart() {
-  const r = app.room, g = app.def; if (!r?.host || app.match || !['setup', 'result', 'net'].includes(app.screen) || r.members.length < 2 || !r.members.every(m => app.ready.has(m.i))) return; if (g.net === 'duel' && r.members.length > 2) { note('這個遊戲只能兩個人玩'); return; }
-  const d = { id: g.id, level: app.level, seed: Math.random() * 1e9 | 0, n: Math.random() * 1e9 | 0, who: r.members.map(m => m.i) }; r.send('start', d); setTimeout(() => begin(d), Math.min(200, r.rtt(1) * 500));
+  const r = app.room, g = app.def; if (!r?.host || app.match || !['setup', 'result', 'net'].includes(app.screen) || r.members.length < 2 || !r.members.every(m => app.ready.has(m.i))) return;
+  const d = { id: g.id, level: app.level, seed: Math.random() * 1e9 | 0, n: Math.random() * 1e9 | 0, mode: modeNow(g), who: crew().map(x => x.m.i) }; r.send('start', d); setTimeout(() => begin(d), Math.min(200, r.rtt(1) * 500));
 }
 function begin(d) {
   const g = GAMES.find(x => x.id === d?.id), r = app.room; if (!g || !r || !Array.isArray(d.who) || !d.who.includes(r.me)) return; endGame(); app.def = g; app.ready.clear(); r.busy = true;
-  app.match = { n: d.n, g, order: d.who.slice(0, ROOMY), me: d.who.indexOf(r.me), seed: d.seed | 0, level: [0, 1, 2].includes(d.level) ? d.level : 0, out: [], pts: [], gone: new Set(), remote: [], tb: 0, tp: 0 }; countdown(app.match);
+  const l = modes(g, d.who.length, true), mode = l.some(o => o[0] === d.mode) ? d.mode : l[0][0];
+  app.match = { n: d.n, g, mode, order: d.who.slice(0, ROOMY), me: d.who.indexOf(r.me), seed: d.seed | 0, level: [0, 1, 2].includes(d.level) ? d.level : 0, out: [], pts: [], gone: new Set(), remote: [], tb: 0, tp: 0 }; countdown(app.match);
 }
 const quiet = new Proxy({}, { get: () => () => {} });
 function startOnline(mod, g, M) {
   if (app.match !== M || !app.room) return; endGame(); huds.forEach(h => h.clear()); P.forEach(p => { p.events.length = 0; }); motion.setPlayers(1, !!g.hips); stage.reset(1); document.body.dataset.game = g.id; app.over = false; app.split = false; const r = app.room, v = stage.views[0], me = M.me; M.live = true;
   // 遊戲用座位編號通訊；帶場次編號，上一場遲到的訊息就不會混進來
-  const online = { me, send: (t, d) => r.send(`${M.n}:${t}`, d), on: (t, fn) => { r.on[`${M.n}:${t}`] = (d, f) => { const k = M.order.indexOf(f); if (k >= 0 && k !== me && app.match === M) fn(d, k); }; }, rtt: () => r.rtt(M.order[me ? 0 : 1]) }; M.online = online;
-  const c = { sfx, level: M.level, rng: seeded(M.seed), finish: x => doneOnline(M, x) };
-  if (g.net) {
-    const far = () => ({ scene: v.scene, camera: new PerspectiveCamera(50, 1.4, 0.05, 700), shake: 0, n: 1, setFov() {}, sky: (...a) => v.sky(...a), light: (...a) => v.light(...a), env: (...a) => v.env(...a) }); M.remote = M.order.map((_, k) => (k === me ? null : new RemotePerson()));
-    app.games = [new mod.Versus({ ...c, online, stages: M.order.map((_, k) => (k === me ? v : far())), motions: M.remote.map(q => q || P[0]), huds: M.order.map((_, k) => (k === me ? huds[0] : quiet)) })];
-  } else {
-    let rival; if (g.id === 'ski' && M.order.length === 2) { const q = M.remote[1 - me] = new RemotePerson(), o = { p: new Vector3(0, 0, 0), body: { rotation: new Euler() }, me: { g: { rotation: new Euler(0, 0, 0, 'YXZ') } }, c: { motion: q } }; rival = () => o; online.on('at', d => { if (Array.isArray(d) && d.length === 7 && d.every(Number.isFinite)) { o.p.set(d[0], d[1], d[2]); o.body.rotation.x = d[3]; o.me.g.rotation.set(d[4], d[5], d[6], 'YXZ'); } }); }
+  const online = { me, send: (t, d) => r.send(`${M.n}:${t}`, d), on: (t, fn) => { r.on[`${M.n}:${t}`] = (d, f) => { const k = M.order.indexOf(f); if (k >= 0 && k !== me && app.match === M) fn(d, k); }; }, rtt: k => r.rtt(M.order[k ?? (me ? 0 : 1)]) }; M.online = online;
+  const c = { sfx, level: M.level, rng: seeded(M.seed), finish: x => doneOnline(M, x) }, n = M.order.length, K = kind(g), { mode } = M;
+  const far = () => ({ scene: v.scene, camera: new PerspectiveCamera(50, 1.4, 0.05, 700), shake: 0, n: 1, setFov() {}, sky: (...a) => v.sky(...a), light: (...a) => v.light(...a), env: (...a) => v.env(...a) }), other = k => M.remote[k] ||= new RemotePerson();
+  // 一張表排好座位：h = 坐在這裡的玩家，-1 是電腦（由房主那台計算）
+  const table = (seat, more) => new mod.Versus({ ...c, online, stages: seat.map(h => (h < 0 ? null : h === me ? v : far())), motions: seat.map(h => (h < 0 ? null : h === me ? P[0] : other(h))), huds: seat.map(h => (h < 0 ? null : h === me ? huds[0] : quiet)), ...more });
+  const foe = mode === 'coop' ? -1 : me ^ 1; M.foe = K === 'fight' && foe >= 0 && foe < n ? foe : -1; M.bots = K === 'pack' ? spare(mode, n) : 0; if (K === 'score' && sided(mode)) M.cpu = new Bots(g.id, spare(mode, n), M.level, seeded(M.seed ^ 77));
+  if (K === 'rally') { const seat = lineup(mode, n); M.seat = seat.indexOf(me); app.games = [table(seat, { owners: seat })]; }
+  else if (K === 'pack') { M.seat = me; app.games = [table(M.order.map((_, k) => k), sided(mode) ? { bots: M.bots, colors: paints(mode, n) } : {})]; if (mode === 'coop') huds[0].toast('組隊出發', '白色的是電腦隊', 'good'); }
+  else if (M.foe >= 0) { const a = me & ~1, tag = t => `${a}-${t}`; M.seat = me & 1; app.games = [table([a, a + 1], { online: { me: me & 1, send: (t, d) => online.send(tag(t), d), on: (t, fn) => online.on(tag(t), (d, k) => { if (k === foe) fn(d, k & 1); }), rtt: () => online.rtt(foe) } })]; }
+  else {
+    let rival; if (g.id === 'ski' && n === 2) { const q = other(1 - me), o = { p: new Vector3(0, 0, 0), body: { rotation: new Euler() }, me: { g: { rotation: new Euler(0, 0, 0, 'YXZ') } }, c: { motion: q } }; rival = () => o; online.on('at', d => { if (Array.isArray(d) && d.length === 7 && d.every(Number.isFinite)) { o.p.set(d[0], d[1], d[2]); o.body.rotation.x = d[3]; o.me.g.rotation.set(d[4], d[5], d[6], 'YXZ'); } }); }
     app.games = [new mod.default({ ...c, stage: v, motion: P[0], motions: motion.p, hud: huds[0], players: 1, i: me, rival })];
   }
-  show('play');
+  show('play'); for (const k of M.gone) { if (K === 'rally') app.games[0].drop(k); else if (k === M.foe) doneOnline(M, { score: app.games[0].pair[0], stats: [] }); }
 }
 // 每秒送幾次自己的動作與分數
 function talk(t) {
   const M = app.match, r = app.room, g = app.games[0]; if (!M?.live || !g) return; if (M.remote.length && t > M.tb) { M.tb = t + 0.066; r.send('bd', packBody(P[0])); if (M.g.id === 'ski' && g.p) { const q = g.me.g.rotation; M.online.send('at', [g.p.x, g.p.y, g.p.z, g.body.rotation.x, q.x, q.y, q.z].map(v => Math.round(v * 1000) / 1000)); } }
-  if (!M.g.net && t > M.tp) { M.tp = t + 0.5; const v = Math.round(g.points ?? 0); if (v !== M.pts[M.me]) { M.pts[M.me] = v; r.send('pt', v); roomUi(); } }
+  const K = kind(M.g); if ((K === 'score' || K === 'fight' && sided(M.mode)) && t > M.tp) { M.tp = t + 0.5; const v = K === 'fight' ? g.pair : Math.round(g.points ?? 0); if (`${v}` !== `${M.pts[M.me]}`) { M.pts[M.me] = v; r.send('pt', v); if (K === 'score') roomUi(); } }
 }
 function doneOnline(M, x) {
-  if (app.match !== M || M.out[M.me]) return; const q = x.duo ? { ...x.duo[M.me], win: x.win } : { score: x.score, rank: x.rank, show: x.show, stats: x.stats.slice(0, 4) }; app.out[0] = q; M.out[M.me] = q; app.room.send('done', { ...q, n: M.n }); setTimeout(() => { if (app.match === M && app.screen !== 'result') huds[0].hint('完成了，等其他人'); settle(); }, 60);
+  if (app.match !== M || M.out[M.me]) return; const q = x.duo ? { ...x.duo[M.seat], win: x.win, pts: x.pts } : { score: x.score, rank: x.rank, show: x.show, stats: x.stats.slice(0, 4) }; if (kind(M.g) === 'fight') q.pair = app.games[0].pair; app.out[0] = q; M.out[M.me] = q; app.room.send('done', { ...q, n: M.n }); setTimeout(() => { if (app.match === M && app.screen !== 'result') huds[0].hint('完成了，等其他人'); settle(); }, 60);
 }
 function gone(k) {
-  const M = app.match; if (!M || k === M.me || M.gone.has(k) || M.closed) return; M.gone.add(k); if (app.screen === 'result') return; if (M.g.net === 'duel' && !M.out[M.me]) { note(`${TEAMS[k]}離開了`); closeMatch(); app.ready.clear(); show('hub'); return; } note(`${TEAMS[k]}離開了`); if (M.live) settle();
+  const M = app.match; if (!M || k === M.me || M.gone.has(k) || M.closed) return; M.gone.add(k); if (app.screen === 'result') return; const K = kind(M.g), who = `${NAMES[k]}離開了`;
+  if (M.g.net === 'duel' && M.mode === 'vs' && !M.out[M.me]) { note(who); closeMatch(); app.ready.clear(); show('hub'); return; }
+  if (K === 'rally' && M.mode !== 'vs') { note(`${who}，由電腦接手`); if (M.live) app.games[0]?.drop(k); }
+  else { note(who); if (k === M.foe && M.live && !M.out[M.me]) { const g = app.games[0]; doneOnline(M, { score: g.pair[0], stats: [] }); } }
+  if (M.live) settle();
 }
 /** 全員完成就公布名次。同場對打以房主的判定為準，避免兩邊結果不同 */
 function settle() {
-  const M = app.match; if (!M || M.closed || !M.order.every((_, k) => M.out[k] || M.gone.has(k))) return; M.closed = true; const g = M.g, seats = M.order.map((_, k) => k).filter(k => M.out[k]), val = k => { const o = M.out[k]; return +(o.rank ?? o.score) || 0; }; let win = -1, list = seats;
+  const M = app.match; if (!M || M.closed || !M.order.every((_, k) => M.out[k] || M.gone.has(k))) return; if (M.bots && !M.times) { if (M.me) return; M.times = app.games[0].times().slice(M.order.length); app.room.send('bots', { n: M.n, t: M.times }); }
+  M.closed = true; if (sided(M.mode)) {
+    const men = M.order.map((_, k) => ({ name: NAMES[k] + (k === M.me ? '（你）' : ''), out: M.out[k], gone: M.gone.has(k), pts: Array.isArray(M.pts[k]) ? 0 : M.pts[k], pair: Array.isArray(M.pts[k]) ? M.pts[k] : null })), T = tally({ g: M.g, mode: M.mode, men, bots: M.cpu, times: M.times, score: (M.out[0] || M.out[M.me]).pts });
+    app.ready.clear(); app.room.busy = false; teamResult(T, M.g, sideOf(M.mode, M.me)); app.match = null; roomUi(); return;
+  }
+  const g = M.g, seats = M.order.map((_, k) => k).filter(k => M.out[k]), val = k => { const o = M.out[k]; return +(o.rank ?? o.score) || 0; }; let win = -1, list = seats;
   if (g.net === 'duel') win = [0, 1].includes(M.out[0]?.win) ? M.out[0].win : -1; else { list = [...seats].sort((a, b) => val(b) - val(a)); if (list.length < 2 || val(list[0]) !== val(list[1])) win = list[0]; }
-  if (win >= 0) app.wins[M.order[win]] = (app.wins[M.order[win]] || 0) + 1; $('#rOne').hidden = true; $('#rDuo').hidden = false; $('#rDuo').style.setProperty('--n', list.length); $('#result').dataset.game = g.id; $('#rTitle').textContent = win < 0 ? '平手' : win === M.me ? '你贏了' : `${TEAMS[win]}獲勝`;
-  $('#rDuo').innerHTML = list.map((k, n) => { const o = M.out[k]; return `<article class="t${k}${win === k ? ' won' : ''}"><h3>${g.net === 'duel' ? '' : `第 ${n + 1} 名 `}${TEAMS[k]}${k === M.me ? '（你）' : ''}</h3><p>${esc(o.show ?? o.score)}</p><dl>${stats((Array.isArray(o.stats) ? o.stats : []).filter(Array.isArray).slice(0, 4))}</dl></article>`; }).join('');
-  $('#rBest').textContent = `累計 ${M.order.map((i, k) => `${TEAMS[k]} ${app.wins[i] || 0} 勝`).join('、')}`; app.games.forEach(x => x.dispose?.()); huds.forEach(h => h.hint('')); app.ready.clear(); app.room.busy = false; const won = win === M.me; app.match = null; show('result'); won || win < 0 ? sfx.fanfare() : sfx.gate(); if (won) confetti(); unlockWake();
+  if (win >= 0) app.wins[M.order[win]] = (app.wins[M.order[win]] || 0) + 1; $('#rOne').hidden = true; $('#rDuo').hidden = false; $('#rDuo').style.setProperty('--n', list.length); $('#result').dataset.game = g.id; $('#rTitle').textContent = win < 0 ? '平手' : win === M.me ? '你贏了' : `${NAMES[win]}獲勝`;
+  $('#rDuo').innerHTML = list.map((k, n) => { const o = M.out[k]; return `<article class="t${k}${win === k ? ' won' : ''}"><h3>${g.net === 'duel' ? '' : `第 ${n + 1} 名 `}${NAMES[k]}${k === M.me ? '（你）' : ''}</h3><p>${esc(o.show ?? o.score)}</p><dl>${stats((Array.isArray(o.stats) ? o.stats : []).filter(Array.isArray).slice(0, 4))}</dl></article>`; }).join('');
+  $('#rBest').textContent = `累計 ${M.order.map((i, k) => `${NAMES[k]} ${app.wins[i] || 0} 勝`).join('、')}`; app.games.forEach(x => x.dispose?.()); huds.forEach(h => h.hint('')); app.ready.clear(); app.room.busy = false; const won = win === M.me; app.match = null; show('result'); won || win < 0 ? sfx.fanfare() : sfx.gate(); if (won) confetti(); unlockWake();
 }
 
 // ---------- 鏡頭小窗與骨架 ----------
@@ -299,14 +357,15 @@ function frame(ms) {
   const M = app.match; if (M && app.games.length && (app.screen === 'play' || app.screen === 'pause')) {
     // 連線時大家的時間要一起走：不能暫停，掉幀也要補回來
     const t = performance.now() / 1000, away = motion.mode === 'camera' && !P[0].tracked; P[0].events.forEach(e => { e.age = t - e.t; }); huds[0].away(away && !app.out[0]); M.remote.forEach(q => q?.update(Math.min(raw, 0.1)));
-    if (!app.out[0] && !(away && !M.g.net)) for (let left = Math.min(raw, 0.5); left > 1e-4 && app.games.length && !app.out[0]; left -= 0.05) { app.games[0].update(Math.min(left, 0.05), P[0].events); P[0].events.length = 0; }
-    if (app.match) talk(t); if (app.match && app.screen !== 'result' && app.games.length) stage.render(raw);
+    const busy = () => !app.out[0] || M.bots && !M.me && !M.closed; // 房主先到終點也要繼續算電腦選手
+    if (busy() && !(away && !M.g.net)) for (let left = Math.min(raw, 0.5); left > 1e-4 && app.games.length && busy(); left -= 0.05) { app.games[0].update(Math.min(left, 0.05), P[0].events); P[0].events.length = 0; }
+    if (app.match) { talk(t); if (app.games.length) teamHud(t); } if (app.match && app.screen !== 'result' && app.games.length) stage.render(raw);
   } else if (app.screen === 'play' && app.games.length) {
     const cam = motion.mode === 'camera', lost = motion.p.map(p => cam && !p.tracked), any = lost.some(Boolean), t = performance.now() / 1000, solo = app.games.length === 1;
     P.forEach(p => p.events.forEach(e => { e.age = t - e.t; })); huds.forEach((h, i) => h.away(!!lost[i] && !app.out[i]));
     app.games.forEach((g, i) => { if (!app.out[i] && !(app.def.hips ? false : solo ? any : lost[i])) g.update(dt, P[i].events); });
-    if (app.split && !solo) { const [a, b] = app.games.map(g => g.points ?? 0); huds[0].lead(a > b); huds[1].lead(b > a); } else if (!app.split) huds.forEach(h => h.lead(false));
-    if (app.screen === 'play') stage.render(raw);
+    if (app.split && !solo && app.kind === 'coop') huds.forEach(h => h.lead(false)); else if (app.split && !solo) { const [a, b] = app.games.map(g => g.points ?? 0); huds[0].lead(a > b); huds[1].lead(b > a); } else if (!app.split) huds.forEach(h => h.lead(false));
+    teamHud(t); if (app.screen === 'play') stage.render(raw);
   }
   P.forEach(p => { p.events.length = 0; });
 }

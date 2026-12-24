@@ -27,7 +27,7 @@
   <img id="hero" src="assets/art/hero.webp" alt="" draggable="false">
   <section>
     <h1>動動<br>運動會</h1>
-    <p>把 iPad 立在桌上，退後兩步。二十六種運動，一個人玩、兩個人對戰，或跟朋友連線。</p>
+    <p>把 iPad 立在桌上，退後兩步。二十六種運動，可以一個人玩、互相對戰、組隊打電腦，也能跟朋友連線。</p>
     <p id="invite" hidden></p>
     <div class="row"><button id="start" class="pri">開啟鏡頭，開始玩</button><button id="touch">用手指玩</button></div>
     <div id="load" hidden><span id="loadT"></span><u><i id="bar"></i></u></div>
@@ -65,6 +65,8 @@
     <h2 id="sName"></h2><ol id="sHow"></ol>
     <div class="f" id="fLevel"><span>難度</span><div class="seg" id="oLevel"></div></div>
     <div class="f" id="fPlayers"><span>人數</span><div class="seg" id="oPlayers"></div></div>
+    <div class="f" id="fMode"><span>玩法</span><div class="seg" id="oMode"></div></div>
+    <button id="swap" data-dwell hidden>換隊友</button>
     <div class="f" id="fHand"><span>慣用手</span><div class="seg" id="oHand"></div></div>
     <div class="f" id="fHand2"><span>右邊的人</span><div class="seg" id="oHand2"></div></div>
     <div class="f" id="fSens"><span>靈敏度</span><div class="seg" id="oSens"></div></div>
@@ -83,6 +85,7 @@
 </div>
 
 <div id="room" hidden><button id="mates" aria-label="房間"></button><button class="mic" data-dwell></button></div>
+<div id="team" hidden></div>
 <div id="note" role="status" hidden></div>
 <div id="lost" hidden><p>鏡頭中斷了</p><button id="reopen" class="pri">重新開啟鏡頭</button></div>
 <div id="cursor" hidden><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" pathLength="1"/><circle class="p" cx="32" cy="32" r="26" pathLength="1"/></svg></div>

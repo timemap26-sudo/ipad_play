@@ -38,16 +38,16 @@ function gym(st, sc, duo) {
 
 const UP = V(0, 0, 0), Q = new THREE.Quaternion();
 export const K = {
-  goal: 7, base: D, reach: 0.42, behind: 0.15, fov: 42, ring: 0.26, r: 0.05, rest: 0.12, drag: 1.3, float: 0.7, kill: '殺球', kmh: [60, 150], pop: 0.9, trail: [0xffffff, 0.045], leap: 0.42, serveHint: '揮拍發球',
+  goal: 7, lane: 1.35, gap: 1.1, base: D, reach: 0.42, behind: 0.15, fov: 42, ring: 0.26, r: 0.05, rest: 0.12, drag: 1.3, float: 0.7, kill: '殺球', kmh: [60, 150], pop: 0.9, trail: [0xffffff, 0.045], leap: 0.42, serveHint: '揮拍發球',
   build: gym, ball: shuttle, tool: i => racket(i ? 0x2f8bff : 0xff5a36),
-  avatar: i => new Avatar({ shirt: i ? 0x1c6fe0 : 0xe8431f, pants: 0xffffff, shorts: true, hair: i ? 0x5b3a1e : 0x2b1d16, long: !!i, trim: i ? 0xffffff : 0xffd21f, number: { text: `${i + 1}`, color: '#fff' } }),
-  cam: (p, cam) => { cam.position.set(p.cx * 0.55, 3.0, p.d * (D + 5.1)); cam.lookAt(p.cx * 0.4, 1.15, -p.d * 0.6); },
+  avatar: (i, k = 0) => new Avatar({ shirt: i ? 0x1c6fe0 : 0xe8431f, pants: 0xffffff, shorts: true, hair: [0x2b1d16, 0x5b3a1e, 0x7a4a22, 0x1a1210][i + k * 2], long: !!i !== !!k, trim: i ? 0xffffff : 0xffd21f, number: { text: `${i + 1 + k * 2}`, color: '#fff' } }),
+  cam: (p, cam, n) => { cam.position.set(p.cx * (n.dbl ? 0.75 : 0.55), 3.0, p.d * (D + 5.1)); cam.lookAt(p.cx * (n.dbl ? 0.6 : 0.4), 1.15, -p.d * 0.6); },
   jump: (n, p) => (n.state === 'rally' && n.to === p ? n.kind === 'high' : p.swung === 'high'),
   held: p => V(p.x - p.side * p.d * 0.3, 1.15, p.d * (p.z - 0.45)),
   serve: (n, p, e) => ({ to: n.other(p), segs: [clear(seg(n.ball.position, V(rand(-1.6, 1.6), 2.3, -p.d * 4.6), 1.55 * n.lv.T, 2.7, 1.45), NET + 0.2)], kind: 'high', name: '發球' }),
   // 球在高處：用力揮殺球、輕揮吊球、中間打高遠球。球在低處：用力挑高、輕輕放小球
   shot(n, p, e, off, q, perfect) {
-    const a = n.ball.position, d = p.d, ai = p.ai, x = ai ? rand(-2, 2) : aimX(n, p, off, perfect, 2.1), high = n.kind === 'high', k = n.lv.T * Math.max(0.8, 1 - n.rally * 0.01), pw = e.power, r = Math.random(), to = n.other(p), go = (y, z, T, h, w, o) => ({ to, segs: [clear(seg(a, V(x, y, -d * z), T * k, h, w), NET + 0.08)], ...o });
+    const a = n.ball.position, d = p.d, ai = p.ai, x = ai ? rand(-2, 2) : aimX(n, p, off, perfect, n.dbl ? 2.6 : 2.1), high = n.kind === 'high', k = n.lv.T * Math.max(0.8, 1 - n.rally * 0.01), pw = e.power, r = Math.random(), to = n.other(p), go = (y, z, T, h, w, o) => ({ to, segs: [clear(seg(a, V(x, y, -d * z), T * k, h, w), NET + 0.08)], ...o });
     if (q < 0.3) return go(2.3, 3.2, 1.55, 2.4, 1.4, { kind: 'high', press: 0, name: '回太淺了', warn: '機會球 用力殺' });
     if (high && (ai ? r < 0.35 + n.c.level * 0.12 : pw > 0.38)) return go(0.75, rand(3.6, 4.6), perfect ? 0.62 : 0.72, 0, 1.25, { kind: 'low', press: perfect ? 1.3 : 1, name: '殺球' });
     if (high && (ai ? r < 0.55 : pw < 0.14)) return go(0.8, 2.1, 1.05, 0.5, 1.5, { kind: 'low', press: 0.7, name: '吊球' });
