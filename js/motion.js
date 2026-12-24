@@ -34,121 +34,34 @@ const newHand = () => ({ x: 0, y: -0.8, vx: 0, vy: 0, speed: 0, ext: 0.5, extV: 
 // 呼拉圈用的簡化身體資料；index 0 = 畫面左邊的人。x 為骨盆左右位置（身體長度為單位），cx/cy 是骨盆在鏡頭畫面上的位置
 const newBody = () => ({ seen: false, at: -9, t: 0, x: 0, sum: 0, px: null, cx: 0.5, cy: 0.6, sy: 0.35, scale: 0, hips: false, raw: null, f: { x: new OneEuro(2.5, 4), cx: new OneEuro(3, 5), cy: new OneEuro(2, 3), sy: new OneEuro(2, 3) } });
 
-export class Motion {
-  constructor(video) {
-    this.video = video;
-    this.mode = null;           // 'camera' | 'touch'
-    this.tracked = false;
-    this.lastSeen = -9;
-    this.hand = 'R';            // 慣用手
-    this.sensitivity = 1;       // 越大越容易觸發
-    this.R = newHand(); this.L = newHand();
-    this.pose = newPose();
+/** 一位玩家的動作資料。遊戲拿到的 motion 就是這個物件；index 0 = 畫面左邊的人 */
+export class Person {
+  constructor(owner, i) {
+    this.owner = owner; this.i = i; this.hand = 'R'; this.R = newHand(); this.L = newHand(); this.pose = newPose(); makePose(this.pose);
     this.raw = null;            // 畫骨架用的 2D 點
-    this.events = [];
+    this.events = []; this.tracked = false; this.lastSeen = -9; this.cx = null;
     this.lean = 0; this.bodyX = 0; this.crouch = 0; this.rise = 0;
     this.armsUp = false; this.handsSeen = false; this.hipsSeen = false;
-    this.scale = 0; this.base = null;
-    this.fps = 0;
-    this._lastT = 0; this._lastVideo = -1; this._lastRun = 0;
-    this._f = {};
+    this.scale = 0; this.base = null; this._lastT = 0; this._f = {};
     this._pf = Array.from({ length: 99 }, () => new OneEuro(1.6, 6));
-    this.players = 0; this.bodies = []; // 0 = 不追蹤；1 或 2 = 追蹤幾個人的骨盆
-    this.ptr = { x: 0.62, y: 0.55, down: false, touches: new Map() };
+    this.ptr = { x: i ? 0.5 : 0.62, y: 0.55, down: false, jumped: false };
   }
-
-  get latency() { return this.mode === 'camera' ? 0.06 + clamp(1 / (this.fps || 30), 0.016, 0.12) : 0; }
+  get mode() { return this.owner.mode; }
+  get video() { return this.owner.video; }
+  get bodies() { return this.owner.bodies; }
+  get sensitivity() { return this.owner.sensitivity; }
+  get latency() { return this.mode === 'camera' ? 0.06 + clamp(1 / (this.owner.fps || 30), 0.016, 0.12) : 0; }
   get dom() { return this[this.hand]; }
   get off() { return this[this.hand === 'R' ? 'L' : 'R']; }
   get side() { return this.hand === 'R' ? 1 : -1; }
 
-  // ---------- 鏡頭 ----------
-  async openCamera() {
-    if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('no camera api'), { name: 'NotSupported' });
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 60, min: 15 } },
-    }).catch(e => {
-      if (e.name !== 'OverconstrainedError') throw e;
-      return navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user' } });
-    });
-    this.stream = stream;
-    this.video.srcObject = stream;
-    await this.video.play();
-    // iPadOS 從背景回來時可能中斷鏡頭
-    stream.getVideoTracks()[0].addEventListener('ended', () => this.onCameraLost?.());
-  }
-
-  async loadModel(onProgress) {
-    if (this.landmarker) return;
-    const total = SIZES.wasm + SIZES.task; let got = 0;
-    const tick = n => { got += n; onProgress(Math.min(0.97, got / total)); };
-    const [lib, wasm, task] = await Promise.all([
-      import(BASE + 'vision_bundle.js'),
-      fetchBytes(BASE + 'vision_wasm_internal.wasm', tick),
-      fetchBytes(BASE + 'pose_landmarker_lite.task', tick),
-    ]);
-    const files = { wasmLoaderPath: BASE + 'vision_wasm_internal.js', wasmBinaryPath: URL.createObjectURL(wasm) };
-    const model = new Uint8Array(await task.arrayBuffer());
-    const make = delegate => lib.PoseLandmarker.createFromOptions(files, {
-      baseOptions: { modelAssetBuffer: model.slice(), delegate }, runningMode: 'VIDEO', numPoses: Math.max(1, this.players),
-      minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5,
-    });
-    const forced = new URLSearchParams(location.search).get('delegate');
-    try { this.landmarker = await make(forced || 'GPU'); this.delegate = forced || 'GPU'; }
-    catch (e) { console.warn('GPU 模式不可用，改用 CPU', e); this.landmarker = await make('CPU'); this.delegate = 'CPU'; }
-    this._make = make;
-    onProgress(1);
-  }
-
-  // ---------- 觸控模式 ----------
-  bindTouch(el) {
-    const pos = e => ({ x: e.clientX / innerWidth, y: e.clientY / innerHeight });
-    el.addEventListener('pointerdown', e => { this.ptr.touches.set(e.pointerId, pos(e)); this.ptr.down = true; Object.assign(this.ptr, pos(e)); this.jumped = true; });
-    addEventListener('pointermove', e => {
-      if (e.pointerType !== 'mouse' && !this.ptr.touches.has(e.pointerId)) return;
-      Object.assign(this.ptr, pos(e));
-      if (this.ptr.touches.has(e.pointerId)) this.ptr.touches.set(e.pointerId, pos(e));
-    });
-    const up = e => { this.ptr.touches.delete(e.pointerId); this.ptr.down = this.ptr.touches.size > 0; };
-    addEventListener('pointerup', up); addEventListener('pointercancel', up);
-  }
-
-  // ---------- 每幀 ----------
-  update(now) {
-    if (this.mode === 'camera') this._camera(now);
-    else if (this.mode === 'touch') this._touch(now);
-  }
-
-  _camera(now) {
-    const v = this.video;
-    if (!this.landmarker || v.readyState < 2 || v.currentTime === this._lastVideo || now - this._lastRun < 0.024) return;
-    this._lastVideo = v.currentTime; this._lastRun = now;
-    let res;
-    try { res = this.landmarker.detectForVideo(v, now * 1000); this._errs = 0; }
-    catch (e) {
-      // GPU 在執行中失敗時，退回 CPU 一次
-      if ((this._errs = (this._errs || 0) + 1) === 5 && this.delegate === 'GPU') {
-        this.delegate = 'CPU'; const old = this.landmarker; this.landmarker = null;
-        try { old.close(); } catch {}
-        this._make('CPU').then(l => { this.landmarker = l; return l.setOptions({ numPoses: Math.max(1, this.players) }); }).catch(() => this.onCameraLost?.());
-      }
-      return;
-    }
-    const found = this._people(res); if (this.players) this._bodies(found, now);
-    // 兩個人時主角固定跟同一位，避免選單游標跳來跳去
-    const mid = p => (p.lm[11].x + p.lm[12].x) / 2, main = found.length > 1 && this._mainX !== undefined ? found.reduce((a, b) => (Math.abs(mid(b) - this._mainX) < Math.abs(mid(a) - this._mainX) ? b : a)) : found[0];
-    if (main) this._mainX = mid(main);
-    const lm = main?.lm, wl = main?.wl;
-    if (!lm) {
-      this.tracked = now - this.lastSeen < 0.7; if (!this.tracked) this.raw = null; return;
-    }
+  camera(found, now, asp) {
+    const lm = found?.lm, wl = found?.wl;
+    if (!lm) { this.tracked = now - this.lastSeen < 0.7; if (!this.tracked) this.raw = null; return; }
     let dt = now - this._lastT; this._lastT = now;
     if (dt > 0.4) { this._resetFilters(); dt = 0.033; }
     dt = Math.max(dt, 0.008);
-    this.fps += 0.05 * (1 / dt - this.fps);
-    this.raw = lm; this.lastSeen = now; this.tracked = true;
-
-    const asp = v.videoWidth / v.videoHeight;
+    this.raw = lm; this.lastSeen = now; this.tracked = true; this.cx = centre(found);
     const X = i => (1 - lm[i].x) * asp, Y = i => 1 - lm[i].y, vis = i => lm[i].visibility ?? 1;
     const sx = (X(11) + X(12)) / 2, sy = (Y(11) + Y(12)) / 2, hx = (X(23) + X(24)) / 2, hy = (Y(23) + Y(24)) / 2;
     this.hipsSeen = vis(23) > 0.5 && vis(24) > 0.5 && lm[23].y < 1.02;
@@ -183,62 +96,11 @@ export class Motion {
     this.armsUp = this.R.y > 0.55 && this.L.y > 0.55;
   }
 
-  /** 設定要追蹤幾個人的骨盆（0 = 一般遊戲） */
-  setPlayers(n) {
-    if (n === this.players) return;
-    const poses = Math.max(1, n), change = poses !== Math.max(1, this.players);
-    this.players = n; this.bodies = Array.from({ length: n }, newBody);
-    if (change) this.landmarker?.setOptions({ numPoses: poses })?.catch(e => console.warn('無法切換人數', e));
-  }
-
-  // 肩膀看得清楚的人；模型偶爾會把同一個人回報兩次，要去掉重複
-  _people(res) {
-    const out = [], mid = l => [(l[11].x + l[12].x) / 2, (l[11].y + l[12].y) / 2];
-    (res.landmarks || []).forEach((lm, i) => {
-      const wl = res.worldLandmarks?.[i]; if (!wl || (lm[11].visibility ?? 1) < 0.4 || (lm[12].visibility ?? 1) < 0.4) return;
-      const [x, y] = mid(lm), w = Math.max(0.05, Math.abs(lm[11].x - lm[12].x));
-      if (!out.some(o => { const [a, b] = mid(o.lm); return Math.hypot(a - x, b - y) < w * 0.6; })) out.push({ lm, wl });
-    });
-    return out;
-  }
-
-  _bodies(found, now) {
-    const B = this.bodies, at = p => 1 - (p.lm[11].x + p.lm[12].x) / 2, list = [...found].sort((a, b) => at(a) - at(b)), slot = [];
-    if (B.length === 1) slot[0] = list.length > 1 && now - B[0].at < 1 ? list.reduce((a, b) => (Math.abs(at(b) - B[0].cx) < Math.abs(at(a) - B[0].cx) ? b : a)) : list[0];
-    else if (list.length > 1) { slot[0] = list[0]; slot[1] = list[1]; }
-    else if (list.length) {       // 只看到一個：給位置比較接近的那位；還沒出現過就看左右半邊
-      const x = at(list[0]), d = B.map((b, i) => Math.abs(x - (b.at > 0 ? b.cx : i ? 0.75 : 0.25))); slot[d[0] <= d[1] ? 0 : 1] = list[0];
-    }
-    const asp = this.video.videoWidth / this.video.videoHeight;
-    B.forEach((b, i) => {
-      const lm = slot[i]?.lm; if (!lm) { b.seen = now - b.at < 0.5; if (!b.seen) b.raw = null; return; }
-      const X = j => (1 - lm[j].x) * asp, sx = (X(11) + X(12)) / 2, sy = (lm[11].y + lm[12].y) / 2, hx = (X(23) + X(24)) / 2, hy = (lm[23].y + lm[24].y) / 2;
-      const hips = (lm[23].visibility ?? 1) > 0.5 && (lm[24].visibility ?? 1) > 0.5 && hy < 1.02;
-      let dt = now - b.t; b.t = now; if (dt > 0.4 || hips !== b.hips) { for (const k in b.f) b.f[k].reset(); b.px = null; dt = Math.min(dt, 0.033); } dt = Math.max(dt, 0.008);
-      const want = Math.max(Math.hypot(X(11) - X(12), lm[11].y - lm[12].y) * 1.35, hips ? Math.hypot(sx - hx, sy - hy) : 0, 0.05);
-      b.scale = b.scale ? b.scale + (want - b.scale) * clamp(dt / 0.6, 0, 1) : want;
-      const px = hips ? hx : sx, py = hips ? hy : sy + b.scale; // 看不到骨盆時用肩膀推估
-      b.hips = hips; b.raw = lm; b.seen = true; b.at = now;
-      // 累加位移而不是直接除以身體大小，否則大小估計一抖，站在旁邊的人就會被當成在搖
-      b.sum += b.px === null ? 0 : (px - b.px) / b.scale; b.px = px; b.x = b.f.x.f(b.sum, dt); b.cx = b.f.cx.f(px / asp, dt); b.cy = b.f.cy.f(py, dt); b.sy = b.f.sy.f(sy, dt);
-    });
-  }
-
-  // 兩人觸控：左半邊的手指控制左邊、右半邊控制右邊
-  _touchBodies(now) {
-    const n = this.players, pts = [...this.ptr.touches.values()];
-    this.bodies.forEach((b, i) => {
-      const p = n === 1 ? this.ptr : pts.find(q => (q.x < 0.5 ? 0 : 1) === i);
-      if (p) b.x = clamp((n === 1 ? p.x - 0.5 : (p.x - (i ? 0.75 : 0.25)) * 1.6) * 1.8, -0.8, 0.8);
-      b.seen = true; b.at = now; b.scale = 1;
-    });
-  }
-
-  _touch(now) {
+  touch(now) {
     const dt = clamp(now - this._lastT, 0.004, 0.05); this._lastT = now;
     this.tracked = true; this.handsSeen = true; this.lastSeen = now;
-    const p = this.ptr, s = this.side; if (this.players) this._touchBodies(now);
-    if (this.jumped) { this.jumped = false; this.R.hist.length = this.L.hist.length = 0; this._skip = true; }
+    const p = this.ptr, s = this.side;
+    if (p.jumped) { p.jumped = false; this.R.hist.length = this.L.hist.length = 0; this._skip = true; }
     const rel = q => [(q.x - 0.5) * 2.6, (0.5 - q.y) * 2.2];
     const [x, y] = rel(p), T = this.touchStyle;
     let r = [x, y], l = [x, y];
@@ -316,4 +178,140 @@ export class Motion {
     this.base = { x: (1 - (lm[11].x + lm[12].x) / 2) * asp, y: 1 - (lm[11].y + lm[12].y) / 2, s: this.scale };
     for (const k of ['bx', 'dy']) this._f[k]?.reset();
   }
+}
+// 肩膀中心在鏡像畫面上的左右位置
+const centre = f => 1 - (f.lm[11].x + f.lm[12].x) / 2;
+
+export class Motion {
+  constructor(video) {
+    this.video = video; this.mode = null; // 'camera' | 'touch'
+    this.sensitivity = 1;       // 越大越容易觸發
+    this.fps = 0; this._lastT = 0; this._lastVideo = -1; this._lastRun = 0;
+    this.all = [new Person(this, 0), new Person(this, 1)]; this.p = [this.all[0]]; // p = 目前在玩的人
+    this.hips = false; this.bodies = []; // 呼拉圈另外追蹤骨盆
+  }
+
+  // ---------- 鏡頭 ----------
+  async openCamera() {
+    if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('no camera api'), { name: 'NotSupported' });
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 60, min: 15 } },
+    }).catch(e => {
+      if (e.name !== 'OverconstrainedError') throw e;
+      return navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user' } });
+    });
+    this.stream = stream;
+    this.video.srcObject = stream;
+    await this.video.play();
+    // iPadOS 從背景回來時可能中斷鏡頭
+    stream.getVideoTracks()[0].addEventListener('ended', () => this.onCameraLost?.());
+  }
+
+  async loadModel(onProgress) {
+    if (this.landmarker) return;
+    const total = SIZES.wasm + SIZES.task; let got = 0;
+    const tick = n => { got += n; onProgress(Math.min(0.97, got / total)); };
+    const [lib, wasm, task] = await Promise.all([
+      import(BASE + 'vision_bundle.js'),
+      fetchBytes(BASE + 'vision_wasm_internal.wasm', tick),
+      fetchBytes(BASE + 'pose_landmarker_lite.task', tick),
+    ]);
+    const files = { wasmLoaderPath: BASE + 'vision_wasm_internal.js', wasmBinaryPath: URL.createObjectURL(wasm) };
+    const model = new Uint8Array(await task.arrayBuffer());
+    const make = delegate => lib.PoseLandmarker.createFromOptions(files, {
+      baseOptions: { modelAssetBuffer: model.slice(), delegate }, runningMode: 'VIDEO', numPoses: this.p.length,
+      minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5,
+    });
+    const forced = new URLSearchParams(location.search).get('delegate');
+    try { this.landmarker = await make(forced || 'GPU'); this.delegate = forced || 'GPU'; }
+    catch (e) { console.warn('GPU 模式不可用，改用 CPU', e); this.landmarker = await make('CPU'); this.delegate = 'CPU'; }
+    this._make = make;
+    onProgress(1);
+  }
+
+  /** 設定幾個人玩；hips = 是否追蹤骨盆（呼拉圈） */
+  setPlayers(n, hips = false) {
+    const change = n !== this.p.length; this.p = this.all.slice(0, n); if (hips !== this.hips || n !== this.bodies.length) this.bodies = hips ? Array.from({ length: n }, newBody) : []; this.hips = hips;
+    if (!change) return;
+    // 換人數時重新認人
+    for (const p of this.all) { p.cx = p.raw = p.base = null; p.tracked = false; p.lastSeen = -9; p.events.length = 0; p._resetFilters(); p.scale = 0; }
+    this.landmarker?.setOptions({ numPoses: n })?.catch(e => console.warn('無法切換人數', e));
+  }
+  calibrate() { this.p.forEach(p => p.calibrate()); }
+
+  // ---------- 觸控模式：兩個人時左右半邊各控制一位 ----------
+  bindTouch(el) {
+    const ids = new Map(), who = e => (this.p.length > 1 && e.clientX > innerWidth / 2 ? 1 : 0);
+    const move = (e, i) => { const n = this.p.length, q = this.all[i].ptr; q.x = clamp(e.clientX / innerWidth * n - (n > 1 ? i : 0), 0, 1); q.y = e.clientY / innerHeight; return q; };
+    el.addEventListener('pointerdown', e => { const i = who(e); ids.set(e.pointerId, i); const q = move(e, i); q.down = q.jumped = true; });
+    addEventListener('pointermove', e => { const i = ids.get(e.pointerId); if (i !== undefined) move(e, i); else if (e.pointerType === 'mouse') move(e, who(e)); });
+    const up = e => { const i = ids.get(e.pointerId); if (i === undefined) return; ids.delete(e.pointerId); this.all[i].ptr.down = [...ids.values()].includes(i); };
+    addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  }
+
+  // ---------- 每幀 ----------
+  update(now) {
+    if (this.mode === 'camera') this._camera(now);
+    else if (this.mode === 'touch') {
+      this.p.forEach(p => p.touch(now));
+      this.bodies.forEach((b, i) => { const q = this.p[i].ptr; if (this.p.length === 1 || q.down) b.x = clamp((q.x - 0.5) * (this.p.length === 1 ? 1.8 : 1.44), -0.8, 0.8); b.seen = true; b.at = now; b.scale = 1; });
+    }
+  }
+
+  _camera(now) {
+    const v = this.video;
+    if (!this.landmarker || v.readyState < 2 || v.currentTime === this._lastVideo || now - this._lastRun < 0.024) return;
+    this._lastVideo = v.currentTime; this._lastRun = now;
+    let res;
+    try { res = this.landmarker.detectForVideo(v, now * 1000); this._errs = 0; }
+    catch (e) {
+      // GPU 在執行中失敗時，退回 CPU 一次
+      if ((this._errs = (this._errs || 0) + 1) === 5 && this.delegate === 'GPU') {
+        this.delegate = 'CPU'; const old = this.landmarker; this.landmarker = null;
+        try { old.close(); } catch {}
+        this._make('CPU').then(l => { this.landmarker = l; return l.setOptions({ numPoses: this.p.length }); }).catch(() => this.onCameraLost?.());
+      }
+      return;
+    }
+    const dt = now - this._lastT; this._lastT = now; if (dt < 0.4) this.fps += 0.05 * (1 / Math.max(dt, 0.008) - this.fps);
+    const slot = this._slots(this._people(res)), asp = v.videoWidth / v.videoHeight;
+    this.p.forEach((p, i) => p.camera(slot[i], now, asp)); if (this.hips) this._bodies(slot, now);
+  }
+
+  // 肩膀看得清楚的人；模型偶爾會把同一個人回報兩次，要去掉重複
+  _people(res) {
+    const out = [], mid = l => [(l[11].x + l[12].x) / 2, (l[11].y + l[12].y) / 2];
+    (res.landmarks || []).forEach((lm, i) => {
+      const wl = res.worldLandmarks?.[i]; if (!wl || (lm[11].visibility ?? 1) < 0.4 || (lm[12].visibility ?? 1) < 0.4) return;
+      const [x, y] = mid(lm), w = Math.max(0.05, Math.abs(lm[11].x - lm[12].x));
+      if (!out.some(o => { const [a, b] = mid(o.lm); return Math.hypot(a - x, b - y) < w * 0.6; })) out.push({ lm, wl });
+    });
+    return out;
+  }
+
+  // 把看到的人分配給玩家：兩個人都在就依左右，只看到一個就給位置接近的那位
+  _slots(found) {
+    const list = found.sort((a, b) => centre(a) - centre(b)), P = this.p, near = (f, p) => Math.abs(centre(f) - (p.cx ?? (p.i ? 0.75 : 0.25)));
+    if (P.length === 1) return [list.length > 1 && P[0].cx !== null ? list.reduce((a, b) => (near(b, P[0]) < near(a, P[0]) ? b : a)) : list[0]];
+    if (list.length > 1) return [list[0], list[1]];
+    return list.length ? (near(list[0], P[0]) <= near(list[0], P[1]) ? [list[0]] : [undefined, list[0]]) : [];
+  }
+
+  _bodies(slot, now) {
+    const B = this.bodies;
+    const asp = this.video.videoWidth / this.video.videoHeight;
+    B.forEach((b, i) => {
+      const lm = slot[i]?.lm; if (!lm) { b.seen = now - b.at < 0.5; if (!b.seen) b.raw = null; return; }
+      const X = j => (1 - lm[j].x) * asp, sx = (X(11) + X(12)) / 2, sy = (lm[11].y + lm[12].y) / 2, hx = (X(23) + X(24)) / 2, hy = (lm[23].y + lm[24].y) / 2;
+      const hips = (lm[23].visibility ?? 1) > 0.5 && (lm[24].visibility ?? 1) > 0.5 && hy < 1.02;
+      let dt = now - b.t; b.t = now; if (dt > 0.4 || hips !== b.hips) { for (const k in b.f) b.f[k].reset(); b.px = null; dt = Math.min(dt, 0.033); } dt = Math.max(dt, 0.008);
+      const want = Math.max(Math.hypot(X(11) - X(12), lm[11].y - lm[12].y) * 1.35, hips ? Math.hypot(sx - hx, sy - hy) : 0, 0.05);
+      b.scale = b.scale ? b.scale + (want - b.scale) * clamp(dt / 0.6, 0, 1) : want;
+      const px = hips ? hx : sx, py = hips ? hy : sy + b.scale; // 看不到骨盆時用肩膀推估
+      b.hips = hips; b.raw = lm; b.seen = true; b.at = now;
+      // 累加位移而不是直接除以身體大小，否則大小估計一抖，站在旁邊的人就會被當成在搖
+      b.sum += b.px === null ? 0 : (px - b.px) / b.scale; b.px = px; b.x = b.f.x.f(b.sum, dt); b.cx = b.f.cx.f(px / asp, dt); b.cy = b.f.cy.f(py, dt); b.sy = b.f.sy.f(sy, dt);
+    });
+  }
+
 }
