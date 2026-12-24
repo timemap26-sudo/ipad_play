@@ -21,7 +21,11 @@
   <button id="pauseB" aria-label="暫停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg></button>
 </div>
 <div id="pip"><canvas id="cam" width="240" height="180"></canvas></div>
-<div class="screen" data-on="count" id="count"><b id="num">3</b><p id="countT">站在中間，身體站直</p></div>
+<div class="screen" data-on="count" id="count">
+  <header><h2 id="cName"></h2><p id="cMeta"></p></header>
+  <div id="dial"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="92" pathLength="1"/><circle class="p" cx="100" cy="100" r="92" pathLength="1"/></svg><b id="num" role="status">3</b></div>
+  <footer><div id="cTeams"></div><p id="countT">站在中間，身體站直</p></footer>
+</div>
 
 <main class="screen" data-on="landing" id="landing">
   <img id="hero" src="assets/art/hero.webp" alt="" draggable="false">
