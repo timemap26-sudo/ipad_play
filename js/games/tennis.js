@@ -15,8 +15,11 @@ export function makeRacket(color = 0xd6322b) {
 
 // 球場：full = 兩端都有看台（對戰時兩個人從兩邊看）
 function court(sc, full) {
-    const clay = c => grain(c, ['#ffb28a', '#8f3518', '#f08a5c'], [6, 9], { n: 3200 });
-    sc.add(ground(160, 160, 0xffffff, [0, -0.03, 0], grain('#3f8f54', ['#2f7a45', '#63b06b'], [30, 30])), ground(20, 38, 0xffffff, [0, -0.01, 0], clay('#c4502c')), ground(8.23, 23.77, 0xffffff, [0, 0, 0], clay('#df7044')));
+    // 草地球場：割草條紋，底線後面被踩得比較禿
+    const lawn = (c, stripes, rep) => grain(c, ['#2c7a35', '#8fd066', '#5fb04a'], rep, { n: 3200, stripes });
+    sc.add(ground(160, 160, 0xffffff, [0, -0.03, 0], grain('#3f8f54', ['#2f7a45', '#63b06b'], [30, 30])), ground(20, 38, 0xffffff, [0, -0.01, 0], lawn('#2f8a3c', '#37954a', [10, 19])), ground(8.23, 23.77, 0xffffff, [0, 0, 0], lawn('#4fae48', '#62c057', [4, 12])));
+    const worn = paint(256, 128, (g, w, h) => { for (let i = 0; i < 1500; i++) { const r = Math.sqrt(-2 * Math.log(1 - Math.random())) * 0.17, a = rand(0, 7); g.fillStyle = pick(['#c9b26a', '#b59c58', '#a8b45c']); g.globalAlpha = rand(0.12, 0.4); g.beginPath(); g.ellipse(w * (0.5 + Math.cos(a) * r), h * (0.5 + Math.sin(a) * r), rand(2, 7), rand(1, 3), 0, 0, 7); g.fill(); } });
+    for (const z of [-12.1, 12.1]) { const m = ground(5.6, 1.9, 0xffffff, [0, 0.006, z], worn); m.material.transparent = true; m.material.depthWrite = false; sc.add(m); }
     const line = (w, d, x, z) => { const l = ground(w, d, 0xffffff, [x, 0.012, z]); sc.add(l); };
     for (const x of [-4.115, 4.115]) line(0.07, 23.8, x, 0);
     for (const z of [-11.885, 11.885]) line(8.3, 0.09, 0, z);
@@ -149,7 +152,7 @@ export default class Tennis {
     if (this.state === 'myServe') { b.set(this.me.g.position.x - m.side * 0.35, 1.15 + Math.sin(t * 5) * 0.06, PZ - 0.1); this.tx = 0; }
     else if (moving) {
       if (this.step(b, this.v, dt)) {
-        this.bounces++; if (Math.abs(this.v.y) > 0.8) sfx.bounce(); this.fx.burst(b, 5, [0xe08a5c], 1.2, { up: 1, life: 0.4 });
+        this.bounces++; if (Math.abs(this.v.y) > 0.8) sfx.bounce(); this.fx.burst(b, 5, [0x7cc653, 0xd8dc9a], 1.2, { up: 1, life: 0.4 });
         if (this.state === 'toOp' && this.bounces === 1 && (Math.abs(b.x) > 4.3 || b.z < -12.1)) this.point(1, '出界');
         if (this.state === 'toOp' && this.bounces === 2) this.point(0, '得分');
       }
@@ -200,6 +203,6 @@ const K = {
   shot(n, p, e, off, q, perfect) { // 來回越久球越快，總會分出勝負
     const T = Math.max(0.95, 1.62 - e.power * 0.36 - q * 0.14 - n.rally * 0.02) * [1.12, 1, 0.9][n.c.level], strong = perfect && e.power > 0.6; return K.to(n, p, aimX(n, p, off, perfect, 3.1), rand(7.8, 10.2) - (1 - q) * 2, T * (strong ? 0.92 : 1), { press: strong ? 1 : perfect ? 0.5 : 0, name: strong ? '重擊' : '' });
   },
-  sound: (s, p) => s.racket(p), joint(n) { n.c.sfx.bounce(); n.fx.burst(n.ball.position, 5, [0xe08a5c], 1.2, { up: 1, life: 0.4 }); }, land: n => n.c.sfx.bounce(),
+  sound: (s, p) => s.racket(p), joint(n) { n.c.sfx.bounce(); n.fx.burst(n.ball.position, 5, [0x7cc653, 0xd8dc9a], 1.2, { up: 1, life: 0.4 }); }, land: n => n.c.sfx.bounce(),
 };
 export class Versus extends Net { constructor(c) { super(c, K); } }
