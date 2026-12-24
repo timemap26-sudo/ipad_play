@@ -29,7 +29,7 @@ export function rule(g, mode, n, online) {
     const turn = g.id === 'pingpong' ? '，同一隊要輪流打' : '';
     if (mode === 'dbl') return `你和電腦隊友一隊，對面兩個也是電腦，先拿七分${turn}`;
     if (mode === 'dvs') return `兩邊各帶一位電腦隊友，先拿七分${turn}`;
-    const v = g.id === 'volleyball' ? '。一個人接球，另一個人舉球，再由接球的人扣球' : turn;
+    const v = g.id === 'volleyball' ? '。一個人接球，隊友舉球，再扣過去' : turn;
     if (mode === 'coop') return `兩個人同一隊，對面兩個都是電腦，先拿七分${v}`;
     if (mode === 'team') return `二打二，先拿七分${n % 2 ? '，少的那個人由電腦補上' : ''}${v}`;
   }
