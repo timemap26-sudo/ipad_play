@@ -71,7 +71,7 @@ export default class Tennis {
     this.lv = LEVEL[c.level]; this.t = 0; m.touchStyle = 'one';
     s.sky('#2f8fe0', '#d3eefb', 60, 170); s.light({ dir: [-7, 13, 7], area: 7, center: [0, 0, 9] }); s.setFov(44);
     this.crowd = court(sc, false);
-    this.me = new Avatar({ shirt: 0xffffff, pants: 0x1d3f8f, cap: 0xffd21f, shorts: true, trim: 0x1d3f8f, number: { text: '1', color: '#1d3f8f' } }); this.me.g.position.set(0, 0, PZ + 0.35); sc.add(this.me.g);
+    this.me = new Avatar({ shirt: 0xffffff, pants: 0x1d3f8f, cap: 0x1d3f8f, shorts: true, trim: 0x1d3f8f, number: { text: '1', color: '#1d3f8f' } }); this.me.g.position.set(0, 0, PZ + 0.35); sc.add(this.me.g);
     this.op = new Avatar({ shirt: 0xe5482d, pants: 0xffffff, cap: 0xffffff, shorts: true, hair: 0x5b3a1e }); this.op.g.rotation.y = Math.PI; this.op.g.position.set(0, 0, OZ - 0.3); sc.add(this.op.g);
     this.racket = makeRacket(0xffd21f); this.opRacket = makeRacket(0xe5482d); sc.add(this.racket, this.opRacket);
     this.opPose = newPose(); this.opSwing = -9;
@@ -187,7 +187,7 @@ function hold(av, el, wr, r) {
   av.g.updateMatrixWorld(); const a = av.world(el), w = av.world(wr); r.position.copy(w); a.subVectors(w, a).normalize(); a.y += 0.35; r.quaternion.setFromUnitVectors(V(0, 1, 0), a.normalize());
 }
 
-const avatar = i => new Avatar({ shirt: i ? 0x1c6fe0 : 0xe8431f, pants: 0xffffff, cap: i ? 0xffffff : 0xffd21f, shorts: true, long: !!i, hair: i ? 0x5b3a1e : 0x2b1d16, number: { text: `${i + 1}`, color: '#fff' } });
+const avatar = i => new Avatar({ shirt: i ? 0x1c6fe0 : 0xe8431f, pants: 0xffffff, cap: 0xffffff, shorts: true, long: !!i, hair: i ? 0x5b3a1e : 0x2b1d16, number: { text: `${i + 1}`, color: '#fff' } });
 /** 雙人與連線對打用共用的對打核心，先拿七分 */
 const K = {
   goal: 7, base: PZ + 0.35, reach: 0.68, behind: 0.6, fov: 44, ring: 0.32, r: R, rest: 0.7, kill: '致勝重擊', kmh: [70, 95], pop: 1.1, trail: [0xf4ffb0, 0.06],
