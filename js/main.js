@@ -27,7 +27,7 @@ const GAMES = [
   { id: 'keeper', cat: 'chal', name: '守門員', tag: '十二球撲救', how: ['看黃圈在哪，雙手就擋到哪', '左右跨步可以移動', '手往外伸長會飛撲出去'], vs: '兩邊射門一樣，比誰守得多', touch: '手指移到球的落點擋下來' },
   { id: 'f1', cat: 'race', net: 'pack', name: 'F1 賽車', tag: '三圈大獎賽', how: ['雙手像握方向盤，轉動雙手轉彎', '進彎前雙手往下壓就煞車', '紅燈熄滅時往前一推，起跑更快'], vs: '同一條賽道一起跑，先到終點就贏', touch: '手指左右移動轉彎，移到最下面煞車' },
   { id: 'motogp', cat: 'race', net: 'pack', name: 'MotoGP', tag: '壓車過彎', how: ['雙手握把手，身體往左右傾斜過彎', '蹲低衝更快', '雙手往下壓就煞車'], vs: '同一條賽道一起跑，先到終點就贏', touch: '手指左右移動過彎，移到上方加速，移到最下面煞車' },
-  { id: 'swim', cat: 'race', net: 'pack', name: '游泳', tag: '四式混合一百公尺', how: ['聽到長音就揮手跳水', '照畫面提示划水：蝶、仰、蛙、自由', '節奏穩定最快，靠近牆壁時蹲下轉身'], vs: '同一個泳池比賽，先游完一百公尺', touch: '手指上下滑動划水，節奏要穩' },
+  { id: 'swim', cat: 'race', net: 'pack', name: '游泳', tag: '四式混合一百公尺', how: ['聽到長哨聲就揮手跳水', '照畫面提示划水：蝶、仰、蛙、自由', '節奏穩定最快，靠近牆壁時蹲下轉身'], vs: '同一個泳池比賽，先游完一百公尺', touch: '手指上下滑動划水，節奏要穩' },
   { id: 'ski', cat: 'race', name: '滑雪', tag: '障礙滑降', how: ['身體往左右傾斜來轉彎', '蹲低衝更快', '飛起來時高舉雙手做特技'], vs: '同一條賽道比快，漏一個旗門加兩秒', touch: '手指左右移動轉彎，移到畫面下方加速，騰空時移到上方做特技' },
   { id: 'bowling', cat: 'aim', name: '保齡球', tag: '五局全倒賽', how: ['左右移動選站的位置', '手垂下往後擺，再往前往上送出去', '出手時手往旁邊帶，球會轉彎'], vs: '兩個球道同時丟，五局比總分', touch: '手指左右移動選位置，再往上快速一滑' },
   { id: 'golf', cat: 'aim', name: '高爾夫', tag: '六洞近洞賽', how: ['左右傾斜調整方向，記得抵銷風', '雙手握桿舉高，再往下揮', '揮得快打得遠，照畫面上的力道揮'], vs: '同樣的洞、同樣的風，比誰離洞近', touch: '手指左右移動瞄準，再快速一滑擊球' },
@@ -145,11 +145,11 @@ async function countdown(net) {
   $('#count').dataset.game = g.id; $('#cName').textContent = g.name; $('#cMeta').textContent = `${g.tag}　${LEVELS[net ? net.level : app.level]}`; $('#cTeams').innerHTML = card(g, mode, net);
   const loading = import(`./games/${g.id}.js`);
   const step = async (t, ms) => { el.textContent = t; const d = $('#dial'); d.className = ''; void d.offsetWidth; d.className = t > 0 ? 'run' : 'go'; await new Promise(r => setTimeout(r, ms)); return id === counting && app.screen === 'count'; };
-  for (const n of [3, 2, 1]) { sfx.count(); if (!await step(n, 1000)) return; }
+  for (const n of [3, 2, 1]) if (!await step(n, 1000)) return;
   let mod; try { mod = await loading; } catch (e) { console.error(e); note('遊戲下載失敗，請檢查網路'); enterHub(); return; }
   if (id !== counting) return;
-  // 競速類進場後還有自己的發令，這裡只請選手就位
-  sfx.start(); if (!await step(kind(g) === 'pack' ? '就位' : '開始', 650)) return;
+  // 倒數不出聲，正式的發令在比賽裡；競速類進場後還有自己的發令，這裡只請選手就位
+  if (!await step(kind(g) === 'pack' ? '就位' : '開始', 650)) return;
   motion.calibrate(); if (net) startOnline(mod, g, net); else startGame(mod, g);
 }
 
