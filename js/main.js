@@ -25,7 +25,7 @@ const GAMES = [
   { id: 'pitching', cat: 'chal', name: '投球九宮格', tag: '擊落九片', how: ['手套手伸向目標，抬到肩膀高度就能瞄上排', '投球手舉過肩膀，再往前甩出去', '連成一線有加分，壓線可以一球兩片'], vs: '各投各的九宮格，比總分', touch: '手指慢慢移動瞄準，再快速一滑投出去' },
   { id: 'threept', cat: 'chal', name: '三分球大賽', tag: '五車二十七球', how: ['黃圈縮到白圈時，雙手從胸口往上推', '每車最後一顆花球算兩分', '兩個超遠投點算三分'], vs: '同時開投，比總分', touch: '圈縮到最小時往上滑' },
   { id: 'keeper', cat: 'chal', name: '守門員', tag: '十二球撲救', how: ['看黃圈在哪，雙手就擋到哪', '左右跨步可以移動', '手往外伸長會飛撲出去'], vs: '兩邊射門一樣，比誰守得多', touch: '手指移到球的落點擋下來' },
-  { id: 'climb', cat: 'chal', name: '攀岩', tag: '六十秒登頂', how: ['手伸到亮起的岩點就會抓住，看圈上寫左手還是右手', '抓住後往下拉，身體就上升，另一隻手抓下一個', '金色岩點要雙手一起往上甩，跳上去抓；有裂縫的抓太久會碎'], vs: '兩邊路線一樣，比總分，先登頂的時間加分多', touch: '手指移到亮起的岩點；金色岩點往上快速一滑跳過去' },
+  { id: 'climb', cat: 'chal', name: '攀岩', tag: '七座岩壁登頂', maps: [{ n: '岩館' }, { n: '海岸', tip: '大浪來時蹲低，才不會被沖下來', touch: '大浪來時手指移到最下面' }, { n: '峽谷', tip: '落石掉下來時，身體往箭頭那邊側', touch: '落石時手指移到箭頭那一側' }, { n: '冰壁', tip: '包著冰的岩點要敲兩下，手收回來再抓一次', touch: '包著冰的岩點要碰兩次' }, { n: '叢林', tip: '藤蔓會左右擺盪，看準時機再抓', touch: '藤蔓會左右擺盪，看準時機再抓' }, { n: '酋長岩', tip: '落石和強風都會來，身體往箭頭那邊側', touch: '落石和強風來時，手指移到箭頭那一側' }, { n: '101', tip: '強風吹來時，身體往箭頭那邊頂住', touch: '強風來時手指移到箭頭那一側' }], how: ['手伸到亮起的岩點就會抓住，看圈上寫左手還是右手', '抓住後往下拉，身體就上升，另一隻手抓下一個', '金色岩點要雙手一起往上甩，跳上去抓；有裂縫的抓太久會碎'], vs: '兩邊路線一樣，比總分，先登頂的時間加分多', touch: '手指移到亮起的岩點；金色岩點往上快速一滑跳過去' },
   { id: 'f1', cat: 'race', net: 'pack', name: 'F1 賽車', tag: '三圈大獎賽', how: ['雙手像握方向盤，轉動雙手轉彎', '進彎前雙手往下壓就煞車', '紅燈熄滅時往前一推，起跑更快'], vs: '同一條賽道一起跑，先到終點就贏', touch: '手指左右移動轉彎，移到最下面煞車' },
   { id: 'motogp', cat: 'race', net: 'pack', name: 'MotoGP', tag: '壓車過彎', how: ['雙手握把手，身體往左右傾斜過彎', '蹲低衝更快', '雙手往下壓就煞車'], vs: '同一條賽道一起跑，先到終點就贏', touch: '手指左右移動過彎，移到上方加速，移到最下面煞車' },
   { id: 'swim', cat: 'race', net: 'pack', name: '游泳', tag: '四式混合一百公尺', how: ['聽到長哨聲就揮手跳水', '照畫面提示划水：蝶、仰、蛙、自由', '節奏穩定最快，靠近牆壁時蹲下轉身'], vs: '同一個泳池比賽，先游完一百公尺', touch: '手指上下滑動划水，節奏要穩' },
@@ -47,7 +47,7 @@ const SIDES = ['左邊', '右邊'];
 const LEVELS = ['輕鬆', '普通', '高手'];
 
 const video = $('#video'), motion = new Motion(video), P = motion.all, stage = new Stage($('#stage')), cam = $('#cam'), cx = cam.getContext('2d');
-const app = { screen: 'landing', games: [], def: null, level: store.get('level', 0), players: store.get('players', 1), mode: store.get('mode', {}), swap: 0, wins: [0, 0], tw: [0, 0], cat: 'all', room: null, match: null, ready: new Set(), invite: cleanCode(new URLSearchParams(location.search).get('room')) };
+const app = { screen: 'landing', games: [], def: null, level: store.get('level', 0), players: store.get('players', 1), mode: store.get('mode', {}), maps: store.get('maps', {}), swap: 0, wins: [0, 0], tw: [0, 0], cat: 'all', room: null, match: null, ready: new Set(), invite: cleanCode(new URLSearchParams(location.search).get('room')) };
 P[0].hand = store.get('hand', 'R'); P[1].hand = store.get('hand2', 'R'); motion.sensitivity = store.get('sens', 1);
 motion.bindTouch($('#stage'));
 
@@ -103,13 +103,16 @@ function seg(id, items, val, fn) { const el = $(id); el.innerHTML = items.map(([
 // 玩法：一個人、兩個人、連線各記一種；房間人數變了，原本的選擇不適用就換成第一個
 const heads = () => (app.room ? Math.max(1, app.room.members.length) : app.players), modeKey = () => (app.room ? 'net' : `p${app.players}`);
 function modeNow(g = app.def) { const l = modes(g, heads(), !!app.room), m = app.mode[modeKey()]; return l.some(o => o[0] === m) ? m : l[0][0]; }
-function pushSetup() { const r = app.room; if (r?.host && app.def) r.send('setup', { id: app.def.id, level: app.level, mode: modeNow(), swap: app.swap }); }
+// 關卡：有好幾張地圖的遊戲各記一個；連線時跟著房主
+const mapOf = g => (g?.maps?.[app.maps[g.id]] ? app.maps[g.id] : 0), setMap = (g, v) => { if (!g.maps?.[v]) return; app.maps[g.id] = v; if (!app.room) store.set('maps', app.maps); };
+function pushSetup() { const r = app.room; if (r?.host && app.def) r.send('setup', { id: app.def.id, level: app.level, map: mapOf(app.def), mode: modeNow(), swap: app.swap }); }
 /** 座位順序：房主永遠第一個，「換隊友」就是讓其他人輪流往前坐 */
 function crew() { const r = app.room, M = app.match; if (!r) return []; if (M) return M.order.map((i, k) => ({ k, m: r.members.find(m => m.i === i) })).filter(x => x.m); const [a, ...b] = r.members, n = b.length ? app.swap % b.length : 0; return [a, ...b.slice(n), ...b.slice(0, n)].filter(Boolean).map((m, k) => ({ k, m })); }
 function modeUi() {
   const g = app.def, net = app.room, n = heads(), l = modes(g, n, !!net), mode = modeNow(), two = n === 2 && !net, touch = motion.mode === 'touch';
   $('#fMode').hidden = l.length < 2 || !!net && !net.host; seg('#oMode', l, mode, v => { app.mode[modeKey()] = v; app.wins = net ? [] : [0, 0]; if (!net) store.set('mode', app.mode); modeUi(); pushSetup(); });
-  const list = [...(touch ? [g.touch] : g.how), rule(g, mode, n, !!net), ...(two && touch ? ['左半邊和右半邊各給一個人用'] : [])].filter(Boolean).map(h => `<li>${h}</li>`);
+  const mp = g.maps?.[mapOf(g)]; $('#fMap').hidden = !g.maps || !!net && !net.host; if (g.maps) seg('#oMap', g.maps.map((m, i) => [i, m.n]), mapOf(g), v => { setMap(g, v); app.wins = net ? [] : [0, 0]; modeUi(); pushSetup(); });
+  const list = [...(touch ? [g.touch] : g.how), mp?.tip && `<b>${mp.n}</b>：${touch ? mp.touch : mp.tip}`, rule(g, mode, n, !!net), ...(two && touch ? ['左半邊和右半邊各給一個人用'] : [])].filter(Boolean).map(h => `<li>${h}</li>`);
   if (net && mode === 'team') { const who = s => crew().filter(x => x.k % 2 === s).map(x => NAMES[x.k] + (mine(x.m.i) ? '（你）' : '')).join('、') + (s && n % 2 ? '、電腦' : ''); list.push(`<li class="vs"><b class="t0">紅隊</b> ${who(0)}　<b class="t1">藍隊</b> ${who(1)}</li>`); }
   $('#sHow').innerHTML = list.join(''); $('#swap').hidden = !(net?.host && mode === 'team' && n > 2); $('#fHand span').textContent = two ? '左邊的人' : '慣用手';
 }
@@ -127,7 +130,7 @@ function openSetup(g) {
   seg('#oSens', [[0.75, '低'], [1, '中'], [1.35, '高']], motion.sensitivity, v => { motion.sensitivity = v; store.set('sens', v); });
   $('#fSens').hidden = touch; show('setup');
 }
-$('#go').onclick = () => go(true); $$('.home').forEach(b => { b.onclick = () => { sfx.select(); enterHub(); }; });
+$('#onward').onclick = () => { setMap(app.def, mapOf(app.def) + 1); go(true); }; $('#go').onclick = () => go(true); $$('.home').forEach(b => { b.onclick = () => { sfx.select(); enterHub(); }; });
 
 let counting = 0;
 /** 開始鍵：自己玩就倒數；連線時改成「準備好了」，全員到齊由房主發令 */
@@ -145,7 +148,7 @@ async function countdown(net) {
   if (!net && app.screen !== 'setup' && app.screen !== 'result') return;
   const id = ++counting, g = app.def; show('count'); const el = $('#num');
   lock(); if (!net) app.kind = modeNow(g); const mode = net ? net.mode : app.kind;
-  $('#count').dataset.game = g.id; $('#cName').textContent = g.name; $('#cMeta').textContent = `${g.tag}　${LEVELS[net ? net.level : app.level]}`; $('#cTeams').innerHTML = card(g, mode, net);
+  $('#count').dataset.game = g.id; $('#cName').textContent = g.name; $('#cMeta').textContent = `${g.maps ? g.maps[mapOf(g)].n : g.tag}　${LEVELS[net ? net.level : app.level]}`; $('#cTeams').innerHTML = card(g, mode, net);
   const loading = import(`./games/${g.id}.js`);
   const step = async (t, ms) => { el.textContent = t; const d = $('#dial'); d.className = ''; void d.offsetWidth; d.className = t > 0 ? 'run' : 'go'; await new Promise(r => setTimeout(r, ms)); return id === counting && app.screen === 'count'; };
   for (const n of [3, 2, 1]) if (!await step(n, 1000)) return;
@@ -175,7 +178,7 @@ const huds = $$('.hud').map(e => new Hud(e)); SIDES.forEach((t, i) => { huds[i].
 function startGame(mod, g) {
   endGame(); huds.forEach(h => h.clear()); P.forEach(p => { p.events.length = 0; }); const n = app.players, split = n === 2 && !g.one, level = app.level, Game = mod.default, mode = app.kind, coop = mode === 'coop', k = kind(g);
   stage.reset(split ? 2 : 1); document.body.dataset.game = g.id; document.body.classList.toggle('split', split); show('play');
-  const seed = Math.random() * 1e9 | 0, base = i => ({ stage: stage.views[i], motion: P[i], motions: motion.p, hud: huds[i], sfx, level, players: n, i, rng: seeded(seed) }), done = r => { if (app.over) return; app.over = true; setTimeout(() => finish(r, g, level), 60); };
+  const seed = Math.random() * 1e9 | 0, base = i => ({ stage: stage.views[i], motion: P[i], motions: motion.p, hud: huds[i], sfx, level, map: mapOf(g), players: n, i, rng: seeded(seed) }), done = r => { if (app.over) return; app.over = true; setTimeout(() => finish(r, g, level), 60); };
   app.over = false; app.split = split; app.out = []; app.bots = coop && k === 'score' ? new Bots(g.id, n, level, seeded(seed ^ 77), g.id === 'fruit' ? 0.7 : 1) : null;
   if (k === 'rally' && (split || mode === 'dbl')) { const s = lineup(mode, n), at = a => s.map(h => (h < 0 ? null : a[h])); app.games = [new mod.Versus({ stages: at(stage.views), motions: at(P), huds: at(huds), sfx, level, rng: seeded(seed), finish: done })]; }
   else if (split && mod.Versus && !(coop && k === 'fight')) app.games = [new mod.Versus({ stages: stage.views, motions: P, huds, sfx, level, rng: seeded(seed), finish: done, ...(coop ? { bots: spare(mode, n), colors: paints(mode, n) } : {}) })];
@@ -202,14 +205,14 @@ function finish(r, g, level) {
     if (r.win >= 0) app.wins[r.win]++; $('#rTitle').textContent = r.win < 0 ? '平手' : `${SIDES[r.win]}獲勝`;
     $('#rDuo').innerHTML = r.duo.slice(0, 2).map((x, i) => `<article class="p${i}${r.win === i ? ' won' : ''}"><h3>${SIDES[i]}</h3><p>${x.show ?? x.score}</p><dl>${stats(x.stats.slice(0, 4))}</dl></article>`).join(''); $('#rBest').textContent = `累計戰績 ${app.wins[0]}:${app.wins[1]}`;
   } else {
-    const all = store.get('best', {}), key = `${g.key || g.id}.${level}`, best = r.score > (all[key] || 0) && r.score > 0; if (best) { all[key] = r.score; store.set('best', all); }
+    const all = store.get('best', {}), mp = mapOf(g), key = `${g.key || g.id}.${mp ? `m${mp}.` : ''}${level}`, best = r.score > (all[key] || 0) && r.score > 0; if (best) { all[key] = r.score; store.set('best', all); }
     $('#rTitle').textContent = r.title; $('#rScore').textContent = r.score; $('#rBest').textContent = best ? `${g.name}新紀錄` : `${g.name}最高 ${all[key] || 0}`; $('#rStats').innerHTML = stats(r.stats);
   }
-  $('#rHint').hidden = motion.mode === 'touch'; huds.forEach(h => h.hint('')); app.games.forEach(x => x.dispose?.()); show('result'); applaud(duo ? (r.win < 0 ? 0 : 1) : r.win ? 1 : -1); unlockWake();
+  $('#onward').hidden = !(g.maps?.[mapOf(g) + 1] && (duo || r.win)); $('#rHint').hidden = motion.mode === 'touch'; huds.forEach(h => h.hint('')); app.games.forEach(x => x.dispose?.()); show('result'); applaud(duo ? (r.win < 0 ? 0 : 1) : r.win ? 1 : -1); unlockWake();
 }
 /** 兩隊的結果；us = 自己在哪一隊 */
 function teamResult(T, g, us) {
-  const key = app.match ? `${app.match.mode}${app.match.order}` : app.kind; if (key !== app.twKey) { app.twKey = key; app.tw = [0, 0]; } if (T.win >= 0) app.tw[T.win]++; const [a, b] = T.sides, won = T.win === us; $('#rOne').hidden = true; $('#rDuo').hidden = false; $('#rDuo').style.setProperty('--n', 2); $('#result').dataset.game = g.id;
+  const key = app.match ? `${app.match.mode}${app.match.order}` : app.kind; if (key !== app.twKey) { app.twKey = key; app.tw = [0, 0]; } if (T.win >= 0) app.tw[T.win]++; const [a, b] = T.sides, won = T.win === us; $('#onward').hidden = !(!app.room && won && g.maps?.[mapOf(g) + 1]); $('#rOne').hidden = true; $('#rDuo').hidden = false; $('#rDuo').style.setProperty('--n', 2); $('#result').dataset.game = g.id;
   $('#rTitle').textContent = T.win < 0 ? '平手' : won ? '你們贏了' : `${T.sides[T.win].name}獲勝`;
   $('#rDuo').innerHTML = T.sides.map((s, i) => `<article class="team ${b.name === CPU && i ? 'cpu' : `t${i}`}${T.win === i ? ' won' : ''}"><h3>${s.name}</h3><p>${esc(s.show)}</p><dl>${stats(s.rows)}</dl></article>`).join('');
   $('#rBest').textContent = `${T.note}　累計 ${a.name} ${app.tw[0]} 勝、${b.name} ${app.tw[1]} 勝`; $('#rHint').hidden = motion.mode === 'touch' && !app.room; $('#team').hidden = true; huds.forEach(h => h.hint('')); app.games.forEach(x => x.dispose?.()); show('result'); applaud(won ? 1 : T.win < 0 ? 0 : -1); unlockWake();
@@ -256,7 +259,7 @@ function hook(r) {
   r.onchange = () => { for (const i of app.ready) if (!r.members.some(m => m.i === i)) app.ready.delete(i); const M = app.match; if (M) M.order.forEach((i, k) => { if (!r.members.some(m => m.i === i)) gone(k); }); if (app.screen === 'setup' && !M) { modeUi(); pushSetup(); } roomUi(); tryStart(); };
   r.onclose = why => { app.room = null; note(WHY[why] || '連線中斷了'); app.ready.clear(); if (['setup', 'count', 'play', 'pause', 'result', 'hub'].includes(app.screen)) enterHub(); else roomUi(); };
   const seat = f => (app.match ? app.match.order.indexOf(f) : -1), host = fn => (d, f) => { if (f === 0 && !r.host) fn(d); };
-  r.on.setup = host(d => { const g = GAMES.find(x => x.id === d?.id); if (!g) return; app.level = [0, 1, 2].includes(d.level) ? d.level : 0; app.mode.net = String(d.mode); app.swap = d.swap | 0; if (app.match) return; if (app.screen === 'setup' && app.def === g) { modeUi(); roomUi(); return; } openSetup(g); sfx.select(); });
+  r.on.setup = host(d => { const g = GAMES.find(x => x.id === d?.id); if (!g) return; app.level = [0, 1, 2].includes(d.level) ? d.level : 0; setMap(g, d.map | 0); app.mode.net = String(d.mode); app.swap = d.swap | 0; if (app.match) return; if (app.screen === 'setup' && app.def === g) { modeUi(); roomUi(); return; } openSetup(g); sfx.select(); });
   r.on.ready = (d, f) => { app.ready[d ? 'add' : 'delete'](f); roomUi(); tryStart(); }; r.on.start = host(d => begin(d));
   r.on.hub = host(() => { if (app.screen === 'net' || app.screen === 'hub') return; if (app.match) note('房主回到選單了'); closeMatch(); app.ready.clear(); records(); show('hub'); });
   r.on.bd = (d, f) => { app.match?.remote[seat(f)]?.set(d); }; r.on.pt = (d, f) => { const k = seat(f); if (k < 0) return; if (Number.isFinite(d)) { app.match.pts[k] = Math.round(d); roomUi(); } else if (Array.isArray(d) && d.length === 2 && d.every(Number.isFinite)) app.match.pts[k] = d; };
@@ -279,10 +282,10 @@ $$('.mic').forEach(b => { b.onclick = async () => { const r = app.room; if (!r) 
 /** 房主：所有人都準備好就發令 */
 function tryStart() {
   const r = app.room, g = app.def; if (!r?.host || app.match || !['setup', 'result', 'net'].includes(app.screen) || r.members.length < 2 || !r.members.every(m => app.ready.has(m.i))) return;
-  const d = { id: g.id, level: app.level, seed: Math.random() * 1e9 | 0, n: Math.random() * 1e9 | 0, mode: modeNow(g), who: crew().map(x => x.m.i) }; r.send('start', d); setTimeout(() => begin(d), Math.min(200, r.rtt(1) * 500));
+  const d = { id: g.id, level: app.level, map: mapOf(g), seed: Math.random() * 1e9 | 0, n: Math.random() * 1e9 | 0, mode: modeNow(g), who: crew().map(x => x.m.i) }; r.send('start', d); setTimeout(() => begin(d), Math.min(200, r.rtt(1) * 500));
 }
 function begin(d) {
-  const g = GAMES.find(x => x.id === d?.id), r = app.room; if (!g || !r || !Array.isArray(d.who) || !d.who.includes(r.me)) return; endGame(); app.def = g; app.ready.clear(); r.busy = true;
+  const g = GAMES.find(x => x.id === d?.id), r = app.room; if (!g || !r || !Array.isArray(d.who) || !d.who.includes(r.me)) return; endGame(); app.def = g; setMap(g, d.map | 0); app.ready.clear(); r.busy = true;
   const l = modes(g, d.who.length, true), mode = l.some(o => o[0] === d.mode) ? d.mode : l[0][0];
   app.match = { n: d.n, g, mode, order: d.who.slice(0, ROOMY), me: d.who.indexOf(r.me), seed: d.seed | 0, level: [0, 1, 2].includes(d.level) ? d.level : 0, out: [], pts: [], gone: new Set(), remote: [], tb: 0, tp: 0 }; countdown(app.match);
 }
@@ -291,7 +294,7 @@ function startOnline(mod, g, M) {
   if (app.match !== M || !app.room) return; endGame(); huds.forEach(h => h.clear()); P.forEach(p => { p.events.length = 0; }); motion.setPlayers(1, !!g.hips); stage.reset(1); document.body.dataset.game = g.id; app.over = false; app.split = false; const r = app.room, v = stage.views[0], me = M.me; M.live = true;
   // 遊戲用座位編號通訊；帶場次編號，上一場遲到的訊息就不會混進來
   const online = { me, send: (t, d) => r.send(`${M.n}:${t}`, d), on: (t, fn) => { r.on[`${M.n}:${t}`] = (d, f) => { const k = M.order.indexOf(f); if (k >= 0 && k !== me && app.match === M) fn(d, k); }; }, rtt: k => r.rtt(M.order[k ?? (me ? 0 : 1)]) }; M.online = online;
-  const c = { sfx, level: M.level, rng: seeded(M.seed), finish: x => doneOnline(M, x) }, n = M.order.length, K = kind(g), { mode } = M;
+  const c = { sfx, level: M.level, map: mapOf(g), rng: seeded(M.seed), finish: x => doneOnline(M, x) }, n = M.order.length, K = kind(g), { mode } = M;
   const far = () => ({ scene: v.scene, camera: new PerspectiveCamera(50, 1.4, 0.05, 700), shake: 0, n: 1, setFov() {}, sky: (...a) => v.sky(...a), light: (...a) => v.light(...a), env: (...a) => v.env(...a) }), other = k => M.remote[k] ||= new RemotePerson();
   // 一張表排好座位：h = 坐在這裡的玩家，-1 是電腦（由房主那台計算）
   const table = (seat, more) => new mod.Versus({ ...c, online, stages: seat.map(h => (h < 0 ? null : h === me ? v : far())), motions: seat.map(h => (h < 0 ? null : h === me ? P[0] : other(h))), huds: seat.map(h => (h < 0 ? null : h === me ? huds[0] : quiet)), ...more });

@@ -63,7 +63,7 @@ main{position:fixed;inset:0}
 #setup h2{font-weight:900;font-size:clamp(36px,4.6vw,58px);line-height:1.08}
 #sHow{padding:0 0 0 1.4em;font-size:clamp(17px,1.75vw,21px);line-height:1.45;font-weight:600}
 .f{display:grid;grid-template-columns:4.5em minmax(0,1fr);align-items:center}.seg{display:flex;background:#0003;border-radius:99px;padding:4px}
-.seg button{flex:1;min-height:46px;padding:0 6px;background:none;color:#fff;font-size:17px}.seg [aria-pressed=true]{background:#fff;color:var(--ink)}
+.seg button{flex:1;min-height:46px;padding:0 6px;background:none;color:#fff;font-size:17px}.seg [aria-pressed=true]{background:#fff;color:var(--ink)}#fMap .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-radius:28px}#fMap .seg button{padding:0;white-space:nowrap;font-size:clamp(14px,1.6vmax,17px)}#sHow li b{font-weight:900}
 #sHint{font-weight:800;font-size:20px}body:not(.camera) .armbar{display:none}
 
 #pip{position:fixed;left:calc(14px + var(--l));bottom:calc(14px + var(--b));width:min(20vw,190px);border-radius:16px;overflow:hidden;display:none;border:4px solid #fff;pointer-events:none}#pip canvas{width:100%;display:block}
