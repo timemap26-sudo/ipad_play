@@ -43,10 +43,10 @@ export function rule(g, mode, n, online) {
 const by = (t, k = 'n') => g => (g[k] - 0.5) / t, clock = t => g => 1 - g.left / t;
 const SPEC = {
   derby: { avg: [4, 7, 10], n: 14, u: 1, max: 1, at: clock(60) }, baseball: { avg: [2200, 4200, 7000], n: 10, u: 10, at: by(10) }, pitching: { avg: [1100, 2000, 3400], n: 9, u: 10, at: g => 1 - g.left / g.lv.balls },
-  threept: { avg: [11, 16, 22], n: 27, u: 1, max: 2, at: g => g.stats.shot / 27 }, keeper: { avg: [700, 1100, 1600], n: 12, u: 10, at: by(12) }, ski: { avg: [90, 82, 74], time: 1, len: 1250 },
+  threept: { avg: [11, 16, 22], n: 27, u: 1, max: 2, at: g => g.stats.shot / 27 }, keeper: { avg: [700, 1100, 1600], n: 12, u: 10, at: by(12) }, climb: { avg: [1000, 1400, 1800], n: 30, u: 10, at: clock(60) }, ski: { avg: [90, 82, 74], time: 1, len: 1250 },
   bowling: { avg: [45, 70, 105], n: 5, u: 1, max: 30, at: g => g.rolls.length / 10 }, golf: { avg: [1100, 1600, 2300], n: 6, u: 10, at: by(6) }, archery: { avg: [46, 60, 74], n: 9, u: 1, max: 10, at: by(9) },
   darts: { avg: [140, 200, 300], n: 15, u: 1, max: 60, at: by(15) }, shooting: { avg: [800, 1200, 1650], n: 15, u: 10, at: by(15) }, clay: { avg: [2000, 3100, 4400], n: 20, u: 10, at: by(20) },
-  frisbee: { avg: [1400, 2100, 3200], n: 8, u: 50, at: by(8) }, fruit: { avg: [550, 850, 1250], n: 40, u: 5, at: clock(60) }, hula: { avg: [1000, 1600, 2300], n: 60, u: 5, at: clock(60) },
+  frisbee: { avg: [1400, 2100, 3200], n: 8, u: 50, at: by(8) }, fruit: { avg: [550, 850, 1250], n: 40, u: 5, at: clock(60) }, hula: { avg: [1000, 1600, 2300], n: 60, u: 5, at: clock(60) }, skate: { avg: [2600, 4200, 6000], n: 16, u: 10, at: clock(60) }, cook: { avg: [1700, 2500, 3300], n: 25, u: 5, at: clock(75) },
 };
 /** 電腦隊：用同一組亂數先算好每一次的得分，再隨玩家的進度一次一次亮出來 */
 export class Bots {

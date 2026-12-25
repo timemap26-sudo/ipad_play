@@ -110,6 +110,15 @@ export const sfx = {
   thud: () => { tone(190, 85, 0.09, { type: 'triangle', vol: 0.6 }); noise(0.03, { f: 1600, vol: 0.3 }); },
   pins: (n = 5) => { for (let i = 0; i < Math.min(10, n + 1); i++) { const at = i * 0.035 + Math.random() * 0.03; tone(620 + Math.random() * 500, 420, 0.08, { type: 'triangle', vol: 0.32, at }); noise(0.03, { f: 2300, vol: 0.22, at }); } },
   shatter: () => { for (let i = 0; i < 5; i++) tone(1500 + Math.random() * 1600, 1100, 0.07, { type: 'triangle', vol: 0.14, at: i * 0.022 }); noise(0.07, { f: 4200, vol: 0.3 }); },
+  /** 菜刀、滑板落地、油鍋 */
+  chop: () => { noise(0.045, { f: 2400, q: 1.4, vol: 0.55 }); tone(260, 150, 0.07, { type: 'triangle', vol: 0.5 }); tone(620, 480, 0.04, { type: 'triangle', vol: 0.2 }); },
+  clack: (p = 0.6) => { for (const at of [0, 0.045]) { noise(0.05, { f: 1500, q: 1, vol: 0.4 * p, at }); tone(330, 170, 0.08, { type: 'triangle', vol: 0.55 * p, at }); } noise(0.18, { type: 'lowpass', f: 700, f1: 200, vol: 0.4 * p }); },
+  sizzle: (d = 0.7, v = 0.2) => { noise(d, { f: 5200, f1: 3800, q: 0.7, vol: v, attack: 0.03 }); for (let i = 0; i < 7; i++) noise(0.015, { f: 3000 + Math.random() * 3000, q: 3, vol: v * 1.3, at: Math.random() * d * 0.8 }); },
+  /** 滑板輪子滾動的聲音：set(速度 0..1)，騰空時給 0；離開比賽時一定要 stop */
+  wheels() {
+    if (!ac) return { set() {}, stop() {} }; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf; s.loop = true; f.type = 'lowpass'; f.Q.value = 1.5; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(out); s.start();
+    return { set(v) { const t = ac.currentTime; g.gain.setTargetAtTime(v * 0.22, t, 0.03); f.frequency.setTargetAtTime(180 + v * 900, t, 0.05); }, stop() { const t = ac.currentTime; g.gain.setTargetAtTime(0, t, 0.05); s.stop(t + 0.4); } };
+  },
   bark: () => [0, 0.17].forEach(at => tone(430, 210, 0.1, { type: 'sawtooth', vol: 0.16, at })),
   pong: (p = 0.5) => { tone(1500 + p * 500, 1000, 0.045, { type: 'triangle', vol: 0.4 + p * 0.2 }); noise(0.025, { f: 2600, vol: 0.22 }); },
   pongTable: () => { tone(1150, 860, 0.05, { type: 'triangle', vol: 0.34 }); noise(0.02, { f: 1900, vol: 0.14 }); },
