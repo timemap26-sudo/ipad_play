@@ -52,3 +52,7 @@ export function fuse(src) {
 /** 把單人、分割畫面、連線三種情況統一成座位清單。local = 這台裝置上的人 */
 export const seats = c => (c.stages ? c.stages.map((stage, i) => ({ i, stage, m: c.motions[i], hud: c.huds[i], local: !c.online || i === c.online.me })) : [{ i: 0, stage: c.stage, m: c.motion, hud: c.hud, local: true }]);
 export const TEAM = [0xe8431f, 0x1c6fe0, 0x1f9a55, 0x9b3fd4];
+
+const SWAP = Array.from({ length: 33 }, (_, i) => (i < 11 ? i : i % 2 ? i + 1 : i - 1)); SWAP[7] = 8; SWAP[8] = 7;
+/** 左右對調的姿勢：角色轉過來面向鏡頭時，玩家的右手會在畫面右邊 */
+export const mirror = (out, pose) => { for (let i = 0; i < 33; i++) { const a = pose[SWAP[i]]; out[i].set(-a.x, a.y, a.z); } return out; };
