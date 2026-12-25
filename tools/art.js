@@ -13,7 +13,7 @@ import { makeBall } from '../js/games/soccer.js';
 import { fighter } from '../js/games/taekwondo.js';
 import { swimmer, perform } from '../js/strokes.js';
 import { board } from '../js/games/skate.js';
-import { rock } from '../js/games/climb.js';
+import { rock } from '../js/cliffs.js';
 import { dart } from '../js/games/darts.js';
 import { car } from '../js/games/f1.js';
 import { bike } from '../js/games/motogp.js';
